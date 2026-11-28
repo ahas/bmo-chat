@@ -683,7 +683,7 @@
         ]
       },
       "ChatNodeProbe": {
-        "description": "The commands a person's node is asked with whether it holds what the provider reads a person's account through\nthere, one for each shell a node takes a command in, each exiting 0 where it does; `missing` says what the person\ninstalls or signs into where it does not.",
+        "description": "The commands a person's node is asked with whether it holds what the provider reads a person's account through\nthere, one for each shell a node takes a command in, each exiting 0 where it does and 1 where it does not, any\nother end telling nothing; `missing` says what the person installs or signs into where it does not.",
         "properties": {
           "linux": {
             "type": [
