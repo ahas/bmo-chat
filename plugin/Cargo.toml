@@ -7,6 +7,11 @@ license.workspace = true
 # One test target, the harness at tests/main.rs (bmo-chat's docs/conventions.md, 「Rust builds」).
 autotests = false
 
+# The openapi tests read the client crate's source and hold the committed OpenAPI documents to it, so a change
+# to either marks this crate (bmo-testbed's docs/checks.md, 「Which tests a change runs」).
+[package.metadata.bmo]
+reads = ["client/**", "docs/openapi/**"]
+
 [[bin]]
 name = "bmo-chat"
 path = "src/main.rs"
