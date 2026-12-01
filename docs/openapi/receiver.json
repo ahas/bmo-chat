@@ -866,7 +866,7 @@
             ]
           },
           "rooms": {
-            "description": "The rooms of this account the receiving side asks to be read, each as `GET /rooms/{roomId}` answers it,\nin ascending order of room number. A room of the account it holds nothing of stands here no room does;\nthe account itself is the asking for those (`protocol.md`, \"`GET /accounts`\").",
+            "description": "The rooms of this account the receiving side asks to be read, each as `GET /rooms/{roomId}` answers it,\nin ascending order of room number. A room of the account it holds nothing of stands here no room does;\nthe account itself is the asking for those (`protocol.md`, \"`GET /accounts/{accountId}`\").",
             "items": {
               "$ref": "#/components/schemas/ReceiverRoom"
             },

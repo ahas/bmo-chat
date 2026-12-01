@@ -70,7 +70,7 @@ pub struct ReceiverAccount {
   pub node: Option<String>,
   /// The rooms of this account the receiving side asks to be read, each as `GET /rooms/{roomId}` answers it,
   /// in ascending order of room number. A room of the account it holds nothing of stands here no room does;
-  /// the account itself is the asking for those (`protocol.md`, "`GET /accounts`").
+  /// the account itself is the asking for those (`protocol.md`, "`GET /accounts/{accountId}`").
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub rooms: Vec<ReceiverRoom>,
 }
