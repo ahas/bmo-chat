@@ -5,6 +5,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::contacts::{ChatAccountWay, ChatMessengerAccount};
 use crate::message::HandedMessage;
 
 /// One room as the receiving side holds it.
@@ -14,8 +15,8 @@ pub struct ReceiverRoom {
   pub id: i64,
   /// Whether the receiving side listens to the room.
   pub listened: bool,
-  /// Whether the receiving side asked for the room to be read through the asking provider's account; false
-  /// where it does not say.
+  /// Whether the receiving side asked for the room to be read through the account the question named, the
+  /// asking provider's own where it named none; false where it does not say.
   #[serde(default)]
   pub read: bool,
   /// Null where the receiving side holds no message of the room.
@@ -39,6 +40,57 @@ pub struct RoomsQuery {
   pub after: Option<i64>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub limit: Option<u32>,
+}
+
+/// The query of `GET /accounts`: the provider asking, and only the accounts after the account `after`, at most
+/// `limit`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountsQuery {
+  pub via: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub after: Option<i64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub limit: Option<u32>,
+}
+
+/// The query of `PUT /rooms/{roomId}/messages/{messageId}`: the person's account the line was read through,
+/// where it is not the provider's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HandoverQuery {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub account_id: Option<i64>,
+}
+
+/// A person messenger account whose rooms the receiving side asks a provider to read: the account's number, as
+/// the receiving side knows it, and the way the person set it there (`contract.md`, "The account a call is
+/// for"), which is how the provider reaches it, with the rooms of that account it asks to read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceiverAccount {
+  pub account_id: i64,
+  pub mode: ChatAccountWay,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub handle: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub node: Option<String>,
+  /// The rooms of this account the receiving side asks to be read, each as `GET /rooms/{roomId}` answers it,
+  /// in ascending order of room number. A room of the account it holds nothing of stands here no room does;
+  /// the account itself is the asking for those (`protocol.md`, "`GET /accounts`").
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub rooms: Vec<ReceiverRoom>,
+}
+
+impl ReceiverAccount {
+  /// The account as a call is handed it.
+  pub fn messenger(&self) -> ChatMessengerAccount {
+    ChatMessengerAccount {
+      mode: self.mode,
+      handle: self.handle.clone(),
+      node: self.node.clone(),
+    }
+  }
 }
 
 /// A message as the receiving side holds it after a hand-over, and whether it held it before.

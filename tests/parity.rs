@@ -930,6 +930,68 @@ macro_rules! fixtures {
         ]
       }
 
+      /// The queries for the accounts to read, in the order a page answers them.
+      pub fn accounts_queries() -> Vec<AccountsQuery> {
+        vec![
+          AccountsQuery {
+            via: "stand-in".into(),
+            after: None,
+            limit: None,
+          },
+          AccountsQuery {
+            via: "stand-in".into(),
+            after: Some(77),
+            limit: Some(1),
+          },
+        ]
+      }
+
+      /// The person accounts whose rooms the stand-in receiving side asks to be read.
+      pub fn receiver_accounts() -> Vec<ReceiverAccount> {
+        vec![
+          ReceiverAccount {
+            account_id: 77,
+            mode: ChatAccountWay::Node,
+            handle: None,
+            node: Some("jake-pc".into()),
+            rooms: receiver_rooms()[..1].to_vec(),
+          },
+          ReceiverAccount {
+            account_id: 78,
+            mode: ChatAccountWay::Own,
+            handle: Some("someone".into()),
+            node: None,
+            rooms: vec![],
+          },
+        ]
+      }
+
+      /// The pages answering `accounts_queries`, in the same order.
+      pub fn account_pages() -> Vec<Page<ReceiverAccount>> {
+        vec![
+          Page {
+            items: receiver_accounts(),
+            more: false,
+          },
+          Page {
+            items: receiver_accounts()[1..].to_vec(),
+            more: false,
+          },
+        ]
+      }
+
+      /// The query of a hand-over read through a person's account, and the one of the provider's own.
+      pub fn handover_queries() -> Vec<HandoverQuery> {
+        vec![
+          HandoverQuery {
+            account_id: None,
+          },
+          HandoverQuery {
+            account_id: Some(77),
+          },
+        ]
+      }
+
       /// The error shape with every code, the refusals' among them.
       pub fn wire_errors() -> Vec<WireError> {
         vec![
@@ -1053,6 +1115,14 @@ fn every_receiving_side_body_and_the_error_shape_cross_both_ways() {
   crosses("receiving-side room", on_provider::receiver_rooms(), on_client::receiver_rooms());
   crosses("rooms query", on_provider::rooms_queries(), on_client::rooms_queries());
   crosses("rooms page", on_provider::room_pages(), on_client::room_pages());
+  crosses("accounts query", on_provider::accounts_queries(), on_client::accounts_queries());
+  crosses(
+    "receiving-side account",
+    on_provider::receiver_accounts(),
+    on_client::receiver_accounts(),
+  );
+  crosses("account page", on_provider::account_pages(), on_client::account_pages());
+  crosses("handover query", on_provider::handover_queries(), on_client::handover_queries());
   crosses("error", on_provider::wire_errors(), on_client::wire_errors());
 }
 
@@ -1770,7 +1840,7 @@ async fn the_avatar_routes_are_served_by_the_real_router_and_read_by_the_real_cl
 /// What the stand-in receiving side took, by the call it came in on.
 #[derive(Debug, Clone, PartialEq)]
 enum Took {
-  HandOver(i64, i64, Box<bmo_chat_client::HandedMessage>),
+  HandOver(i64, i64, Option<i64>, Box<bmo_chat_client::HandedMessage>),
   Gathered(i64, i64, bmo_chat_client::GatheredPatch),
   AvatarsChanged(bmo_chat_client::AvatarChange),
   ReactionsChanged(bmo_chat_client::ReactionChange),
@@ -1779,6 +1849,7 @@ enum Took {
   PresenceChanged(bmo_chat_client::PresenceChange),
   Room(i64, bmo_chat_client::RoomQuery),
   Rooms(bmo_chat_client::RoomsQuery),
+  Accounts(bmo_chat_client::AccountsQuery),
 }
 
 /// A stand-in receiving side that keeps every call and the messages it is handed, or answers each call with
@@ -1807,9 +1878,10 @@ impl bmo_chat_client::ChatReceiver for Taker {
     &self,
     room_id: i64,
     message_id: i64,
+    account_id: Option<i64>,
     message: bmo_chat_client::HandedMessage,
   ) -> Result<bmo_chat_client::HeldMessage, bmo_chat_client::WireError> {
-    self.take(Took::HandOver(room_id, message_id, Box::new(message.clone())))?;
+    self.take(Took::HandOver(room_id, message_id, account_id, Box::new(message.clone())))?;
     let mut held = self.held.lock().unwrap();
     if let Some((_, kept)) = held.iter().find(|(key, _)| *key == (room_id, message_id)) {
       return Ok(bmo_chat_client::HeldMessage {
@@ -1898,6 +1970,21 @@ impl bmo_chat_client::ChatReceiver for Taker {
     }
     Ok(rooms)
   }
+
+  async fn accounts(
+    &self,
+    query: bmo_chat_client::AccountsQuery,
+  ) -> Result<Vec<bmo_chat_client::ReceiverAccount>, bmo_chat_client::WireError> {
+    self.take(Took::Accounts(query.clone()))?;
+    let mut accounts: Vec<_> = on_client::receiver_accounts()
+      .into_iter()
+      .filter(|account| query.after.is_none_or(|after| account.account_id > after))
+      .collect();
+    if let Some(limit) = query.limit {
+      accounts.truncate(limit as usize);
+    }
+    Ok(accounts)
+  }
 }
 
 /// The message as an answer names it: each file without its bytes.
@@ -1976,17 +2063,30 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
   for (query, page) in on_provider::rooms_queries().into_iter().zip(on_provider::room_pages()) {
     assert_eq!(link.rooms(query).await.unwrap(), page);
   }
+  let through = on_provider::handed_messages().swap_remove(1);
+  let held_through = link.hand_over_through(9_000, 90, 77, through.clone()).await.unwrap();
+  assert_eq!(
+    held_through,
+    bmo_chat::HeldMessage {
+      created: true,
+      message: withheld(through.clone())
+    },
+    "a hand-over naming the account it was read through is answered as any other"
+  );
+  for (query, page) in on_provider::accounts_queries().into_iter().zip(on_provider::account_pages()) {
+    assert_eq!(link.accounts(query).await.unwrap(), page);
+  }
 
   let mut expected: Vec<Took> = KEYS
     .into_iter()
     .zip(on_client::handed_messages())
-    .map(|((room_id, message_id), message)| Took::HandOver(room_id, message_id, Box::new(message)))
+    .map(|((room_id, message_id), message)| Took::HandOver(room_id, message_id, None, Box::new(message)))
     .collect();
   let again = bmo_chat_client::HandedMessage {
     origin: bmo_chat_client::MessageOrigin::History,
     ..on_client::handed_messages().swap_remove(0)
   };
-  expected.push(Took::HandOver(KEYS[0].0, KEYS[0].1, Box::new(again)));
+  expected.push(Took::HandOver(KEYS[0].0, KEYS[0].1, None, Box::new(again)));
   let (room_id, message_id) = KEYS[GATHERING];
   expected.extend(
     on_client::gathered_patches()
@@ -2007,6 +2107,21 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
       ..query
     })
   }));
+  expected.push(Took::HandOver(
+    9_000,
+    90,
+    Some(77),
+    Box::new(on_client::handed_messages().swap_remove(1)),
+  ));
+  expected.extend(
+    on_client::accounts_queries()
+      .into_iter()
+      .map(|query| bmo_chat_client::AccountsQuery {
+        limit: query.limit.map(|limit| limit + 1),
+        ..query
+      })
+      .map(Took::Accounts),
+  );
   assert_eq!(
     *taker.took.lock().unwrap(),
     expected,

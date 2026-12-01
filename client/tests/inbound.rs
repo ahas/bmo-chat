@@ -11,9 +11,9 @@ use axum::http::Request;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
-  AvatarChange, ChatReceiver, ChatVoice, ErrorCode, GatheredPatch, HandedMessage, HeldMessage,
-  InboundChatContext, MessageFile, MessageOrigin, RETRY_AFTER_SECONDS, ReceiverRoom, RoomFacts, RoomKind,
-  RoomQuery, RoomsQuery, WireError, receiver_router,
+  AccountsQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode, GatheredPatch,
+  HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, RETRY_AFTER_SECONDS,
+  ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery, WireError, receiver_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -24,18 +24,24 @@ const ROOM: i64 = -100;
 /// One call as the stand-in was given it.
 #[derive(Debug, Clone, PartialEq)]
 enum Taken {
-  HandOver(i64, i64, Box<HandedMessage>),
+  HandOver(i64, i64, Option<i64>, Box<HandedMessage>),
   Gathered(i64, i64, GatheredPatch),
   AvatarsChanged(AvatarChange),
   ReactionsChanged(bmo_chat_client::ReactionChange),
   Deleted(bmo_chat_client::Deletion),
   Room(i64, RoomQuery),
   Rooms(RoomsQuery),
+  Accounts(AccountsQuery),
 }
 
-/// A hand-over as the stand-in keeps it.
+/// A hand-over as the stand-in keeps it, read through the provider's own account.
 fn handed_over(room_id: i64, message_id: i64, message: HandedMessage) -> Taken {
-  Taken::HandOver(room_id, message_id, Box::new(message))
+  Taken::HandOver(room_id, message_id, None, Box::new(message))
+}
+
+/// A hand-over read through a person's messenger account, as the stand-in keeps it.
+fn handed_over_through(room_id: i64, message_id: i64, account_id: i64, message: HandedMessage) -> Taken {
+  Taken::HandOver(room_id, message_id, Some(account_id), Box::new(message))
 }
 
 /// The stand-in receiving side. It keeps every call it takes, holds the messages handed over, and refuses each
@@ -64,6 +70,33 @@ impl Desk {
     Ok(())
   }
 
+  /// The person accounts it asks to be read, in ascending order of account number.
+  fn accounts() -> Vec<ReceiverAccount> {
+    [
+      ReceiverAccount {
+        account_id: 77,
+        mode: ChatAccountWay::Node,
+        handle: None,
+        node: Some("jake-pc".into()),
+        rooms: vec![ReceiverRoom {
+          id: -100,
+          listened: true,
+          read: true,
+          oldest_message_id: Some(5),
+          oldest_sent_at: Some(1_760_000_000_000),
+        }],
+      },
+      ReceiverAccount {
+        account_id: 78,
+        mode: ChatAccountWay::Own,
+        handle: Some("someone".into()),
+        node: None,
+        rooms: vec![],
+      },
+    ]
+    .to_vec()
+  }
+
   /// The rooms it holds, in ascending order of number: every room from -300 to -100, a hundred apart.
   fn rooms() -> Vec<ReceiverRoom> {
     [-300, -200, -100]
@@ -85,9 +118,10 @@ impl ChatReceiver for Desk {
     &self,
     room_id: i64,
     message_id: i64,
+    account_id: Option<i64>,
     message: HandedMessage,
   ) -> Result<HeldMessage, WireError> {
-    self.take(handed_over(room_id, message_id, message.clone()))?;
+    self.take(Taken::HandOver(room_id, message_id, account_id, Box::new(message.clone())))?;
     let mut held = self.held.lock().unwrap();
     let place = held.iter().position(|(room, id, _)| (*room, *id) == (room_id, message_id));
     Ok(match place {
@@ -144,6 +178,18 @@ impl ChatReceiver for Desk {
     self.take(Taken::Room(room_id, query))?;
     Ok(Desk::rooms().into_iter().find(|room| room.id == room_id))
   }
+  async fn accounts(&self, query: AccountsQuery) -> Result<Vec<ReceiverAccount>, WireError> {
+    self.take(Taken::Accounts(query.clone()))?;
+    let mut accounts = Desk::accounts();
+    if let Some(after) = query.after {
+      accounts.retain(|account| account.account_id > after);
+    }
+    if let Some(limit) = query.limit {
+      accounts.truncate(limit as usize);
+    }
+    Ok(accounts)
+  }
+
   async fn rooms(&self, query: RoomsQuery) -> Result<Vec<ReceiverRoom>, WireError> {
     self.take(Taken::Rooms(query.clone()))?;
     let mut rooms: Vec<ReceiverRoom> = Desk::rooms()
@@ -498,7 +544,7 @@ async fn a_large_file_is_taken_whole() {
   }]);
   assert_eq!(call(&router, "PUT", MESSAGE, Some(&body)).await.0, 201);
   match &desk.taken()[..] {
-    [Taken::HandOver(_, _, message)] => assert_eq!(message.files[0].bytes, bytes.into()),
+    [Taken::HandOver(_, _, _, message)] => assert_eq!(message.files[0].bytes, bytes.into()),
     taken => panic!("one hand-over is taken, not {taken:?}"),
   }
 }
@@ -528,4 +574,58 @@ async fn a_receiving_side_that_shows_neither_typing_nor_presence_takes_both_and_
   let not_a_mark = json!({ "via": "stand-in", "roomId": -100, "on": true });
   assert_eq!(call(&router, "POST", "/typing-marks", Some(&not_a_mark)).await.0, 400);
   assert_eq!(desk.taken(), [], "the default hands the stand-in nothing");
+}
+
+#[tokio::test]
+async fn a_hand_over_read_through_a_persons_account_arrives_naming_that_account() {
+  let desk = Arc::new(Desk::default());
+  let router = router(&desk);
+  let said = message(MessageOrigin::Live, "said to a friend");
+  assert_eq!(
+    call(&router, "PUT", "/rooms/-100/messages/9?accountId=77", Some(&json!(said))).await.0,
+    201
+  );
+  assert_eq!(call(&router, "PUT", "/rooms/-100/messages/10", Some(&json!(said))).await.0, 201);
+  assert_eq!(
+    desk.taken(),
+    [handed_over_through(ROOM, 9, 77, said.clone()), handed_over(ROOM, 10, said),],
+    "the query's accountId is the account the line was read through, and its absence the provider's own"
+  );
+}
+
+#[tokio::test]
+async fn the_accounts_to_be_read_are_paged_by_asking_the_receiving_side_for_one_more_than_the_limit() {
+  let desk = Arc::new(Desk::default());
+  let router = router(&desk);
+  let ids = |answer: &Value| -> Vec<i64> {
+    answer["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|account| account["accountId"].as_i64().unwrap())
+      .collect()
+  };
+  let (status, page) = call(&router, "GET", "/accounts?via=stand-in&limit=1", None).await;
+  assert_eq!((status, ids(&page), page["more"].clone()), (200, vec![77], json!(true)));
+  let (status, page) = call(&router, "GET", "/accounts?via=stand-in&after=77", None).await;
+  assert_eq!((status, ids(&page), page["more"].clone()), (200, vec![78], json!(false)));
+  let (status, page) = call(&router, "GET", "/accounts?via=stand-in", None).await;
+  let rooms = |account: &Value| -> Vec<i64> {
+    account["rooms"]
+      .as_array()
+      .map_or(Vec::new(), |rooms| rooms.iter().map(|room| room["id"].as_i64().unwrap()).collect())
+  };
+  assert_eq!(
+    (status, ids(&page), rooms(&page["items"][0]), rooms(&page["items"][1])),
+    (200, vec![77, 78], vec![-100], Vec::<i64>::new()),
+    "an account carries the rooms of it the receiving side asks to read, and none where it asks for no room"
+  );
+  let asked = |after, limit| {
+    Taken::Accounts(AccountsQuery {
+      via: "stand-in".into(),
+      after,
+      limit,
+    })
+  };
+  assert_eq!(desk.taken(), [asked(None, Some(2)), asked(Some(77), None), asked(None, None)]);
 }

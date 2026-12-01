@@ -175,6 +175,7 @@ impl bmo_chat_client::ChatReceiver for Receiver {
     &self,
     _: i64,
     _: i64,
+    _: Option<i64>,
     message: bmo_chat_client::HandedMessage,
   ) -> Result<bmo_chat_client::HeldMessage, bmo_chat_client::WireError> {
     for file in &message.files {

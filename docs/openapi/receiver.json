@@ -210,6 +210,21 @@
         ],
         "type": "object"
       },
+      "ChatAccountWay": {
+        "description": "The way a person's messenger account on a provider is read (`contract.md`, \"The account a call is for\").",
+        "oneOf": [
+          {
+            "const": "own",
+            "description": "The person's own sign-in on the platform.",
+            "type": "string"
+          },
+          {
+            "const": "node",
+            "description": "The account already signed in on one of the person's nodes.",
+            "type": "string"
+          }
+        ]
+      },
       "ChatFileKind": {
         "description": "What a file a message carried is, as the platform showed it.",
         "oneOf": [
@@ -828,6 +843,61 @@
         ],
         "type": "object"
       },
+      "ReceiverAccount": {
+        "description": "A person messenger account whose rooms the receiving side asks a provider to read: the account's number, as\nthe receiving side knows it, and the way the person set it there (`contract.md`, \"The account a call is\nfor\"), which is how the provider reaches it, with the rooms of that account it asks to read.",
+        "properties": {
+          "accountId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "handle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ChatAccountWay"
+          },
+          "node": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rooms": {
+            "description": "The rooms of this account the receiving side asks to be read, each as `GET /rooms/{roomId}` answers it,\nin ascending order of room number. A room of the account it holds nothing of stands here no room does;\nthe account itself is the asking for those (`protocol.md`, \"`GET /accounts`\").",
+            "items": {
+              "$ref": "#/components/schemas/ReceiverRoom"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "accountId",
+          "mode"
+        ],
+        "type": "object"
+      },
+      "ReceiverAccountPage": {
+        "description": "One page of a list: its items, and whether anything stands past the last of them.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiverAccount"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "type": "object"
+      },
       "ReceiverRoom": {
         "description": "One room as the receiving side holds it.",
         "properties": {
@@ -857,7 +927,7 @@
           },
           "read": {
             "default": false,
-            "description": "Whether the receiving side asked for the room to be read through the asking provider's account; false\nwhere it does not say.",
+            "description": "Whether the receiving side asked for the room to be read through the account the question named, the\nasking provider's own where it named none; false where it does not say.",
             "type": "boolean"
           }
         },
@@ -1005,6 +1075,80 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/accounts": {
+      "get": {
+        "operationId": "listAccounts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "via",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiverAccountPage"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotReady"
+          }
+        },
+        "summary": "A page of the person messenger accounts whose rooms the receiving side asks the asking provider to read, in ascending order of account number and only those after `after`; an empty page where it asks for none.",
+        "tags": [
+          "rooms"
+        ],
+        "x-codes": [
+          "bad-request",
+          "unauthorized",
+          "not-ready",
+          "failed"
+        ]
+      }
+    },
     "/avatar-changes": {
       "post": {
         "operationId": "createAvatarChanges",
@@ -1464,6 +1608,18 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -1532,7 +1688,7 @@
             "$ref": "#/components/responses/NotReady"
           }
         },
-        "summary": "A message handed over: said live, changed, or read back from the past; answered with the message as held, 201 where the receiving side did not hold it before and 200 where it did.",
+        "summary": "A message handed over: said live, changed, or read back from the past; answered with the message as held, 201 where the receiving side did not hold it before and 200 where it did. The query may name the person's account the line was read through.",
         "tags": [
           "rooms"
         ],

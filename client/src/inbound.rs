@@ -25,7 +25,8 @@ use crate::message::{GatheredPatch, HandedMessage, MessageFile};
 use crate::parts::arrived;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverRoom, RoomQuery, RoomsQuery,
+  AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
+  ReceiverRoom, RoomQuery, RoomsQuery,
 };
 
 /// What the receiving side does with what a provider hands over, and how it answers what a provider asks.
@@ -36,10 +37,15 @@ pub trait ChatReceiver: Send + Sync {
   /// A message of a room handed over, whatever its origin: the message as the receiving side now holds it,
   /// and whether it held it before. A `live` message already held is not taken again, an `edit` replaces
   /// the words and the sender held, and a `history` message already held is left as it is.
+  ///
+  /// `account_id` is the person's account whose messenger account took the line in, from the route's query;
+  /// none where the provider read the room through its own account (`contract.md`, "The account a call is
+  /// for"). A receiving side that reads no person's account takes none and keeps every line as its own.
   async fn hand_over(
     &self,
     room_id: i64,
     message_id: i64,
+    account_id: Option<i64>,
     message: HandedMessage,
   ) -> Result<HeldMessage, WireError>;
 
@@ -90,6 +96,13 @@ pub trait ChatReceiver: Send + Sync {
   /// in ascending order of room number, only those after `after`, at most `limit`. The router asks for one
   /// more than its caller's limit, to tell whether more stand past the page it answers.
   async fn rooms(&self, query: RoomsQuery) -> Result<Vec<ReceiverRoom>, WireError>;
+
+  /// The person messenger accounts whose rooms the provider `via` is asked to read, in ascending order of
+  /// account number, only those after `after`, at most `limit`. The default asks for none, for a receiving
+  /// side that reads every room through one account.
+  async fn accounts(&self, _query: AccountsQuery) -> Result<Vec<ReceiverAccount>, WireError> {
+    Ok(Vec::new())
+  }
 }
 
 /// The receiving-side routes over `receiver`, each answering only a request that carries `token` as its
@@ -104,6 +117,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
   Router::new()
     .route("/rooms", get(rooms))
     .route("/rooms/{room_id}", get(room))
+    .route("/accounts", get(accounts))
     .route("/rooms/{room_id}/messages/{message_id}", put(hand_over).patch(gathered))
     .route("/avatar-changes", post(avatars_changed))
     .route("/reaction-changes", post(reactions_changed))
@@ -226,18 +240,42 @@ async fn room(
   Ok(Json(room))
 }
 
-/// A message handed over, its body JSON or multipart; answered as held, its files withheld.
+async fn accounts(
+  State(served): State<Served>,
+  asked: Result<Query<AccountsQuery>, QueryRejection>,
+) -> Answered<Page<ReceiverAccount>> {
+  let asked = query(asked)?;
+  let limit = asked.limit;
+  let mut items = served
+    .receiver
+    .accounts(AccountsQuery {
+      limit: limit.map(|limit| limit.saturating_add(1)),
+      ..asked
+    })
+    .await?;
+  let more = limit.is_some_and(|limit| items.len() > limit as usize);
+  if let Some(limit) = limit {
+    items.truncate(limit as usize);
+  }
+  Ok(Json(Page { items, more }))
+}
+
+/// A message handed over, its body JSON or multipart; answered as held, its files withheld. The query may
+/// name the person's account the line was read through.
 async fn hand_over(
   State(served): State<Served>,
   method: Method,
   uri: Uri,
   path: Result<Path<(i64, i64)>, PathRejection>,
+  asked: Result<Query<HandoverQuery>, QueryRejection>,
   body: Request,
 ) -> Result<(StatusCode, Json<HandedMessage>), Answer> {
   let (room_id, message_id) = keys(&method, &uri, path)?;
+  let HandoverQuery { account_id } = query(asked)?;
   let message: HandedMessage = arrived(body, &served.receiver.spool()).await?;
   carried(&message.files)?;
-  let HeldMessage { created, message } = served.receiver.hand_over(room_id, message_id, message).await?;
+  let HeldMessage { created, message } =
+    served.receiver.hand_over(room_id, message_id, account_id, message).await?;
   let status = if created { StatusCode::CREATED } else { StatusCode::OK };
   Ok((status, Json(withheld(message))))
 }

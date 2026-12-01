@@ -21,7 +21,8 @@ use crate::parts::Outgoing;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
-  AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverRoom, RoomQuery, RoomsQuery,
+  AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
+  ReceiverRoom, RoomQuery, RoomsQuery,
 };
 
 /// How a wait between two offers of a request is spent. The link counts the time it has waited by the
@@ -298,6 +299,13 @@ impl Call {
       body: Some(Outgoing::of(body).expect("a wire body always renders as JSON")),
     }
   }
+
+  fn body_with(body: &impl Serialize, query: &impl Serialize) -> Self {
+    Self {
+      query: Some(serde_json::to_value(query).expect("a wire query always renders as JSON")),
+      body: Some(Outgoing::of(body).expect("a wire body always renders as JSON")),
+    }
+  }
 }
 
 /// A successful answer: the address asked, its status and its bytes.
@@ -317,6 +325,25 @@ impl ChatReceiver for ChatReceiverLink {
   ) -> Result<HeldMessage, ChatFailure> {
     let route = format!("rooms/{room_id}/messages/{message_id}");
     let call = Call::body(&message);
+    let (status, message) = self.call(Method::PUT, &route, call).await?;
+    Ok(HeldMessage {
+      created: status == 201,
+      message,
+    })
+  }
+
+  async fn hand_over_through(
+    &self,
+    room_id: i64,
+    message_id: i64,
+    account_id: i64,
+    message: HandedMessage,
+  ) -> Result<HeldMessage, ChatFailure> {
+    let route = format!("rooms/{room_id}/messages/{message_id}");
+    let asked = HandoverQuery {
+      account_id: Some(account_id),
+    };
+    let call = Call::body_with(&message, &asked);
     let (status, message) = self.call(Method::PUT, &route, call).await?;
     Ok(HeldMessage {
       created: status == 201,
@@ -381,6 +408,26 @@ impl ChatReceiver for ChatReceiverLink {
     let call = Call::query(&query);
     let (_, page) = self.call(Method::GET, "rooms", call).await?;
     Ok(page)
+  }
+
+  async fn accounts(&self, query: AccountsQuery) -> Result<Page<ReceiverAccount>, ChatFailure> {
+    let call = Call::query(&query);
+    match self.call(Method::GET, "accounts", call).await {
+      Ok((_, page)) => Ok(page),
+      // A receiving side that serves no such route asks no account to be read.
+      Err(LinkFailure::Answered {
+        answer:
+          Some(WireError {
+            code: ErrorCode::NoRoute | ErrorCode::NotFound,
+            ..
+          }),
+        ..
+      }) => Ok(Page {
+        items: Vec::new(),
+        more: false,
+      }),
+      Err(failure) => Err(failure.into()),
+    }
   }
 }
 

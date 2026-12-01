@@ -57,7 +57,7 @@ pub use presence::{
 };
 pub use provider_client::{ChatProviderClient, ClientFailure};
 pub use receiver_bodies::{
-  AvatarChange, Deletion, HeldMessage, MessageStamp, PersonReactions, ReactionChange, ReceiverRoom,
-  RoomQuery, RoomsQuery,
+  AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, MessageStamp, PersonReactions,
+  ReactionChange, ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
 };
 pub use send::{AlbumItem, ChatSend, ChatSendRequest, ChatSent, ChatSticker, StickerItem};

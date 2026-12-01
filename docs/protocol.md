@@ -352,6 +352,7 @@ its type as `Content-Type`. Where none is kept, or the provider does not declare
 |---|---|---|
 | `GET` | `/rooms` | 200, a page of the provider's rooms whose past it may read back |
 | `GET` | `/rooms/{roomId}` | 200, one room as the receiving side holds it |
+| `GET` | `/accounts` | 200, a page of the person messenger accounts whose rooms it is asked to read |
 | `PUT` | `/rooms/{roomId}/messages/{messageId}` | 201 or 200, the message handed over, as held |
 | `PATCH` | `/rooms/{roomId}/messages/{messageId}` | 200, the message with the files its gathering promised |
 | `POST` | `/avatar-changes` | 201, word that kept pictures changed |
@@ -367,24 +368,50 @@ and 500 `failed` where it failed while doing so, beside the codes each route nam
 
 The rooms of one provider whose past it may read back, each with the oldest message the receiving side holds
 of it. The query takes `via` (the key of the provider asking), required, and `after` (a room number) and
-`limit`, each optional. The answer is a page whose `items` are rooms in ascending order of `id`, only those
-after `after`, each as `GET /rooms/{roomId}` answers it; `more` says whether rooms stand past the last one.
+`limit`, each optional. The page is the rooms of the provider's own account; the rooms it is asked to read
+through a person's account are the `rooms` of that account's entry in `GET /accounts`. The answer is a page
+whose `items` are rooms in ascending order of `id`, only those after `after`, each as `GET /rooms/{roomId}`
+answers it; `more` says whether rooms stand past the last one.
 
 ### `GET /rooms/{roomId}`
 
-One room as the receiving side holds it. The query takes `via`, the key of the provider asking, required.
-The answer:
+One room as the receiving side holds it, asked through the provider's own account. The query takes `via`, the
+key of the provider asking, required. The answer:
 
 | Field | Type |
 |---|---|
 | `id` | number: the room |
 | `listened` | boolean: whether the receiving side listens to the room |
-| `read` | boolean: whether the receiving side asked for the room to be read through the asking provider's account; read as false where a receiving side leaves it out |
+| `read` | boolean: whether the receiving side asked for the room to be read through the asking provider's own account; read as false where a receiving side leaves it out |
 | `oldestMessageId` | number or null: the oldest message held of the room, null where none is |
 | `oldestSentAt` | number or null: when that message was sent, null where none is |
 
 A room the receiving side holds nothing of is answered 404 `not-found`, which a provider reads as a room not
 listened to and not asked to be read.
+
+### `GET /accounts`
+
+The person messenger accounts whose rooms the receiving side asks the asking provider to read, each the account
+as the person set it there (`contract.md`, "The account a call is for"), with the rooms of that account it asks
+for. The query takes `via` (the key of the provider asking), required, and `after` (an account number) and
+`limit`, each optional. The answer is a page whose `items` are accounts in ascending order of `accountId`, only
+those after `after`, each:
+
+| Field | Type |
+|---|---|
+| `accountId` | number: the person's account, as the receiving side knows it, and the number a hand-over read through that account names |
+| `mode` | string: `own` or `node`, the way the person set their account there |
+| `handle` | string or null: where `mode` is `own`, the account as the platform shows it |
+| `node` | string or null: where `mode` is `node`, the person's node the account is signed in on |
+| `rooms` | list of `GET /rooms/{roomId}`'s answers: the rooms of that account the receiving side holds and asks to be read through it, in ascending order of room number |
+
+A provider reads a person's chats for no account but one standing here, and hands what it reads through such an
+account under its `accountId`. The `rooms` are what it reads of that account's rooms that the receiving side
+holds; of the rooms it holds nothing of, the account standing here is the asking for the one-to-one chats of
+that account alone, and no other room of it is read until the receiving side holds it and lists it. A receiving
+side that asks for no account to be read answers an empty page, and the link reads a receiving side that serves
+no such route as an empty page, so a provider reads no person's chats and goes on reading its own account as
+before.
 
 ### `PUT /rooms/{roomId}/messages/{messageId}`
 
@@ -417,6 +444,9 @@ The answer is the message as the receiving side holds it after the hand-over, ea
   `senderName`) are taken as the hand-over carries them.
 - A `history` message is kept where the receiving side does not hold it yet, and wakes nobody and routes
   nothing. One already held is left as it is, and the answer is 200.
+- A hand-over whose query carries `accountId` was read through that person's messenger account: the receiving
+  side keeps the message, and the room it stands in, as that account's. What it asks such an account to read,
+  and what it takes in on its lines, is the receiving side's own (`contract.md`, "The account a call is for").
 
 A message whose files are still on their way says `gathering: true`, carries no `files`, and is followed by a
 `PATCH` of the same message.

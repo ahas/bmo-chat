@@ -20,7 +20,8 @@ use crate::modes::{ChatModeStanding, ChatReadMode, ChatVoice};
 use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverRoom, RoomQuery, RoomsQuery,
+  AccountsQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount, ReceiverRoom,
+  RoomQuery, RoomsQuery,
 };
 use crate::refusal::ChatRefusal;
 use crate::send::{ChatSendRequest, ChatSendResult};
@@ -40,6 +41,21 @@ pub trait ChatReceiver: Send + Sync {
     message_id: i64,
     message: HandedMessage,
   ) -> Result<HeldMessage, ChatFailure>;
+
+  /// A message read through a person's own messenger account, handed over naming that account, so the
+  /// receiving side keeps the line and its room as that person's (`contract.md`, "The account a call is
+  /// for"). The default hands it over unnamed, as the provider's own account's, for a receiving side that
+  /// reads no person's account; the link names it in the route's query.
+  async fn hand_over_through(
+    &self,
+    room_id: i64,
+    message_id: i64,
+    account_id: i64,
+    message: HandedMessage,
+  ) -> Result<HeldMessage, ChatFailure> {
+    let _ = account_id;
+    self.hand_over(room_id, message_id, message).await
+  }
 
   /// The files a message's gathering promised, or why they were not kept: the message as the receiving side
   /// now holds it.
@@ -75,6 +91,16 @@ pub trait ChatReceiver: Send + Sync {
 
   /// A page of the provider's rooms whose past it may read back, in ascending order of room number.
   async fn rooms(&self, query: RoomsQuery) -> Result<Page<ReceiverRoom>, ChatFailure>;
+
+  /// The person messenger accounts whose rooms the receiving side asks this provider to read, in ascending
+  /// order of account number. The default asks for none, so a caller that reads no person's account reads its
+  /// own alone; the link reads a receiving side that serves no such route as asking for none.
+  async fn accounts(&self, _query: AccountsQuery) -> Result<Page<ReceiverAccount>, ChatFailure> {
+    Ok(Page {
+      items: Vec::new(),
+      more: false,
+    })
+  }
 }
 
 /// A chat service's one platform, as the base serves it. Every difference between providers is what the

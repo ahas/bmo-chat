@@ -258,6 +258,22 @@ hands it only where the person set one, so a call for a person who set none is t
   saying that the provider attaches no person's own account, so no call meant for a person's own account goes
   out in another.
 
+An account number names a person's account inbound as well, where a provider reads chats rather than only
+speaks through them:
+
+- A message a provider hands over from a person's messenger account names that `accountId` in the hand-over's
+  query, so the receiving side keeps the line, and the room it stands in, as that person's. Left out, the
+  provider read the room through its own account, as it always did.
+- A provider asks which of the receiving side's people it is asked to read through their own accounts, and what
+  it is asked to read of each, with `GET /accounts` (`protocol.md`). An account standing there is the asking for
+  its own one-to-one chats; a room the receiving side holds is read through that account only where the entry
+  lists it. What the provider's own account reads is untouched: the rooms of `GET /rooms` and the `read` of a
+  room asked through `GET /rooms/{roomId}`.
+
+The base carries the number and reads nothing of it: which accounts a provider may read, what each one is asked
+to read, and what becomes of a line read through it are the receiving side's, as which account a number stands
+for is the provider's.
+
 ### The rooms of the account
 
 A provider that declares `roomList` lists the rooms its account is in, each as the `ProviderRoom` it answers
@@ -493,6 +509,7 @@ hands the bytes over:
 | presence changed | whether people are reachable now, as a `PresenceChange` (see "Typing and presence") |
 | room | one room as the receiving side holds it, a `ReceiverRoom`: whether it listens to the room, whether it asked for the room to be read, and the oldest message it holds of it; none where it holds nothing of the room |
 | rooms | a page of the provider's rooms whose past it may read back, each a `ReceiverRoom` |
+| accounts | a page of the person messenger accounts whose rooms it asks this provider to read, each a `ReceiverAccount`: the account's number, the way the person set it (`own` with a `handle`, or `node` naming the person's node), and the rooms of it it asks to read; a receiving side that asks for none answers an empty page |
 
 The receiving side keeps what it is handed whatever its origin. A provider never hands a message over as
 already kept.
@@ -522,10 +539,12 @@ listen to every room it can hold, added or not.
 `read`, false unless the receiving side says otherwise, is whether the receiving side asked for the people's
 words of the room to be read through the account of the provider asking; which rooms it asks for is its own. It
 is the one opt-in a room needs for a provider to read the people's words of a room it sees only through a
-person's account (a read-only room, its `modes` holding `human-reader` alone): a provider reads
-them only where `read` is true, and hands them over as `live` in the `human-reader` voice. Where `read` is false
-it reads in such a room only what it would read anyway, the person's own words. A receiving side that does not
-say answers false, so no room is opened to reading by a side that never asked for it.
+person's account (a read-only room, its `modes` holding `human-reader` alone): a provider reads them only where
+`read` is true, and hands them over as `live` in the `human-reader` voice. Where `read` is false it reads in such
+a room only what it would read anyway, the person's own words. A receiving side that does not say answers false,
+so no room is opened to reading by a side that never asked for it. A room asked of through a person's account,
+in `accounts`, is read there only where that account's entry lists it, which is where the receiving side asked
+for it.
 
 A provider that reads rooms' past back, one that declares `history`, asks which rooms it may read back and
 from where, and hands each past message over as `history`, never as `live`, so nothing is woken for words said

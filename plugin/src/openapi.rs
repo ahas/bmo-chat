@@ -6,11 +6,11 @@
 use std::collections::BTreeMap;
 
 use bmo_chat_client::{
-  AccountRoomsQuery, AvatarChange, AvatarsQuery, ChatAvatar, ChatContact, ChatDeclaration, ChatHealth,
-  ChatMembers, ChatSendRequest, ChatSent, ChatStartRequest, ContactsQuery, Deletion, DialectCheck,
-  DialectChecked, DialectRead, DialectReading, ErrorCode, FilesQuery, GatheredPatch, HandedMessage,
-  MessageFile, Page, PresenceChange, ProviderOwner, ProviderRoom, ReactionChange, ReceiverRoom, RoomQuery,
-  RoomsQuery, TypingMark, WireError,
+  AccountRoomsQuery, AccountsQuery, AvatarChange, AvatarsQuery, ChatAvatar, ChatContact, ChatDeclaration,
+  ChatHealth, ChatMembers, ChatSendRequest, ChatSent, ChatStartRequest, ContactsQuery, Deletion,
+  DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode, FilesQuery, GatheredPatch,
+  HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange, ProviderOwner, ProviderRoom,
+  ReactionChange, ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery, TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -620,13 +620,28 @@ fn receiver_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       codes: codes(true, &[ErrorCode::NotFound, ErrorCode::NotReady, ErrorCode::Failed]),
     },
     Route {
+      method: "get",
+      path: "/accounts",
+      id: "listAccounts",
+      tag: "rooms",
+      summary: "A page of the person messenger accounts whose rooms the receiving side asks the asking provider \
+        to read, in ascending order of account number and only those after `after`; an empty page where it asks \
+        for none.",
+      parameters: query::<AccountsQuery>(generator),
+      body: None,
+      parts: false,
+      answers: vec![(200, json_answer::<Page<ReceiverAccount>>(generator))],
+      codes: codes(true, &waits),
+    },
+    Route {
       method: "put",
       path: "/rooms/{roomId}/messages/{messageId}",
       id: "putRoomsMessage",
       tag: "rooms",
       summary: "A message handed over: said live, changed, or read back from the past; answered with the \
-        message as held, 201 where the receiving side did not hold it before and 200 where it did.",
-      parameters: vec![room.clone(), message.clone()],
+        message as held, 201 where the receiving side did not hold it before and 200 where it did. The query \
+        may name the person's account the line was read through.",
+      parameters: [vec![room.clone(), message.clone()], query::<HandoverQuery>(generator)].concat(),
       body: Some(generator.subschema_for::<HandedMessage>()),
       parts: true,
       answers: vec![

@@ -20,8 +20,8 @@ use bmo_chat_client::{
   ChatReceiver, ChatSend, ChatSendRequest, ChatSent, ChatStart, ChatStartRequest, ChatSticker, ChatVoice,
   ContactsQuery, DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode, FileItem,
   GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, MissedPicture,
-  MissedPictureReason, Page, ProviderOwner, ProviderRoom, ReceiverRoom, RoomFacts, RoomKind, RoomQuery,
-  RoomsQuery, StickerItem, WireError, receiver_router,
+  MissedPictureReason, Page, ProviderOwner, ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts,
+  RoomKind, RoomQuery, RoomsQuery, StickerItem, WireError, receiver_router,
 };
 use bmo_chat_plugin::{Side, openapi, openapi_json, tools};
 use serde::Serialize;
@@ -176,7 +176,13 @@ struct Takes;
 
 #[async_trait]
 impl ChatReceiver for Takes {
-  async fn hand_over(&self, _: i64, _: i64, message: HandedMessage) -> Result<HeldMessage, WireError> {
+  async fn hand_over(
+    &self,
+    _: i64,
+    _: i64,
+    _: Option<i64>,
+    message: HandedMessage,
+  ) -> Result<HeldMessage, WireError> {
     Ok(HeldMessage {
       created: true,
       message,
@@ -206,7 +212,7 @@ impl ChatReceiver for Takes {
 async fn every_receiving_side_route_of_the_document_is_served() {
   let router = receiver_router(Arc::new(Takes), TOKEN);
   let routes = routes(Side::Receiver);
-  assert_eq!(routes.len(), 9);
+  assert_eq!(routes.len(), 10);
   for (method, path) in routes {
     let path = path.replace("{roomId}", "-100").replace("{messageId}", "5");
     let request = Request::builder()
@@ -606,7 +612,19 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
     items: vec![room(-100, Some(5)), room(7, None)],
     more: false,
   };
+  let account = |id, rooms: Vec<ReceiverRoom>| ReceiverAccount {
+    account_id: id,
+    mode: ChatAccountWay::Node,
+    handle: None,
+    node: Some("a-node".into()),
+    rooms,
+  };
+  let accounts = Page {
+    items: vec![account(77, vec![room(-100, Some(5))]), account(78, vec![])],
+    more: false,
+  };
   bodies.valid("get", "/rooms", Answer(200), &page);
+  bodies.valid("get", "/accounts", Answer(200), &accounts);
   bodies.valid("get", "/rooms/{roomId}", Answer(200), &room(-100, None));
   let full = HandedMessage {
     origin: MessageOrigin::Edit,
@@ -770,6 +788,12 @@ fn a_body_not_of_its_route_shape_is_not_valid() {
   receiver.invalid("put", message, Request, missing);
   receiver.invalid("patch", message, Request, json!({ "gatherFailure": "Too large." }));
   receiver.invalid("get", "/rooms", Answer(200), json!({ "items": [{ "id": -100 }], "more": false }));
+  receiver.invalid(
+    "get",
+    "/accounts",
+    Answer(200),
+    json!({ "items": [{ "mode": "node" }], "more": false }),
+  );
   receiver.invalid("post", "/avatar-changes", Request, json!({ "roomIds": [], "personIds": [] }));
 }
 
@@ -833,6 +857,40 @@ fn the_queries_and_keys_state_their_parameters() {
     names(&receiver, "/rooms/{roomId}"),
     [owned("roomId", "path", true), owned("via", "query", true)]
   );
+  assert_eq!(
+    names(&receiver, "/accounts"),
+    [
+      owned("after", "query", false),
+      owned("limit", "query", false),
+      owned("via", "query", true)
+    ]
+  );
+  let handed = |method: &str| -> Vec<(String, String, bool)> {
+    let mut names: Vec<_> = receiver["paths"]["/rooms/{roomId}/messages/{messageId}"][method]["parameters"]
+      .as_array()
+      .unwrap_or_else(|| panic!("{method} the hand-over's parameters"))
+      .iter()
+      .map(|parameter| {
+        (
+          parameter["name"].as_str().unwrap().to_owned(),
+          parameter["in"].as_str().unwrap().to_owned(),
+          parameter["required"].as_bool().unwrap(),
+        )
+      })
+      .collect();
+    names.sort();
+    names
+  };
+  assert_eq!(
+    handed("put"),
+    [
+      owned("accountId", "query", false),
+      owned("messageId", "path", true),
+      owned("roomId", "path", true)
+    ],
+    "a hand-over may name the person's account its line was read through"
+  );
+  assert_eq!(handed("patch"), [owned("messageId", "path", true), owned("roomId", "path", true)]);
 }
 
 /// The codes an answer of the document names: the one its reference stands for, or those its description
