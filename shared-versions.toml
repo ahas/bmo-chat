@@ -172,9 +172,9 @@ zmij = "1.0.23"
 # The release of each package a consumer moves onto: the version, the packed file the package's release verb
 # wrote for it, and that file's sha256 as the package's own ledger holds it.
 [packages.bmo-ui]
-version = "1.1.0-0.nightly.20261201.2"
-file = "bmo-ui-1.1.0-0.nightly.20261201.2.tgz"
-sha256 = "773862b66354362e10a77eb912fc4cda6d6b0af1dccdb27a63fcc9f15b671470"
+version = "1.1.0-0.nightly.20261201.6"
+file = "bmo-ui-1.1.0-0.nightly.20261201.6.tgz"
+sha256 = "d34496da40c0a4e6f8edb17ca89db4de644bb70e6683499762e43cd6e526d978"
 
 # The earlier releases each pinned release stays compatible with, from the bound its ledger line names up,
 # which a consumer that needs nothing of the pinned release may still vendor, each as the pin is written. A
@@ -185,7 +185,8 @@ sha256 = "773862b66354362e10a77eb912fc4cda6d6b0af1dccdb27a63fcc9f15b671470"
 # on over a pill being dragged, 0.1.0-rev.57, whose side list draws its body again as the list comes or goes, and
 # 0.1.0-rev.63 and 0.1.0-rev.64, which carry a stale catalogue of the video player's props, the first also leaving
 # its full screen's back layer at the address a host moved away from, and 0.1.0-rev.69 and 0.1.0-rev.70, which
-# carry a stale catalogue of the side tree's props.
+# carry a stale catalogue of the side tree's props, and 1.1.0-0.nightly.20261201.3 to 1.1.0-0.nightly.20261201.5,
+# whose sortable list's long press refuses a held finger in a scrolled dialog or whose handle shows no press.
 [[compatible.bmo-ui]]
 version = "0.1.0-rev.23"
 file = "bmo-ui-0.1.0-rev.23.tgz"
@@ -460,3 +461,8 @@ sha256 = "492238cf345bce4b71caaa59b9a5da1e5a206bb90eff14cdea3736acd0700bbb"
 version = "1.1.0-0.nightly.20261201"
 file = "bmo-ui-1.1.0-0.nightly.20261201.tgz"
 sha256 = "af205aee79473ba77799c5e9638384fcbf070a16feafaee81065cfe045fb36f0"
+
+[[compatible.bmo-ui]]
+version = "1.1.0-0.nightly.20261201.2"
+file = "bmo-ui-1.1.0-0.nightly.20261201.2.tgz"
+sha256 = "773862b66354362e10a77eb912fc4cda6d6b0af1dccdb27a63fcc9f15b671470"
