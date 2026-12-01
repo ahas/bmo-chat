@@ -219,6 +219,11 @@ pub trait ChatProvider: Send + Sync {
     None
   }
 
+  /// The ways a person's messenger account on this provider is read; none by default, which offers both.
+  fn account_ways(&self) -> Vec<String> {
+    Vec::new()
+  }
+
   /// What a person's own account signs in with on this provider; none by default, for a provider that signs no
   /// account in itself.
   fn sign_in(&self) -> Option<crate::ChatSignIn> {
@@ -245,6 +250,7 @@ pub trait ChatProvider: Send + Sync {
       registration: self.registration(),
       node_probe: self.node_probe(),
       sign_in: self.sign_in(),
+      account_ways: self.account_ways(),
     }
   }
 }

@@ -397,6 +397,7 @@ macro_rules! fixtures {
             registration: None,
             node_probe: None,
             sign_in: None,
+            account_ways: Vec::new(),
           },
           ChatDeclaration {
             key: "unset".into(),
@@ -421,6 +422,7 @@ macro_rules! fixtures {
             registration: None,
             node_probe: None,
             sign_in: None,
+            account_ways: Vec::new(),
           },
         ]
       }

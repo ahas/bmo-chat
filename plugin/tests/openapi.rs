@@ -413,6 +413,7 @@ fn declaration() -> ChatDeclaration {
     registration: None,
     node_probe: None,
     sign_in: None,
+    account_ways: Vec::new(),
   }
 }
 

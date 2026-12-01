@@ -39,6 +39,10 @@ pub struct ChatDeclaration {
   /// What a person's own account signs in with on this provider, where it signs one in itself.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub sign_in: Option<ChatSignIn>,
+  /// The ways a person's messenger account on this provider is read, `own` (their own sign-in) and `node` (the one
+  /// signed in on a node of theirs); none named offers both.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub account_ways: Vec<String>,
 }
 
 /// The commands a person's node is asked with whether it holds what the provider reads a person's account through

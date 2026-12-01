@@ -335,6 +335,7 @@ fn declaration() {
     registration: None,
     node_probe: None,
     sign_in: None,
+    account_ways: Vec::new(),
   };
   crosses(
     &declaration,

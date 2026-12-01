@@ -198,6 +198,7 @@ fn declaration() -> (ChatDeclaration, Value) {
     registration: None,
     node_probe: None,
     sign_in: None,
+    account_ways: Vec::new(),
   };
   let wire = json!({
     "key": "platform", "label": "Platform", "configured": null,

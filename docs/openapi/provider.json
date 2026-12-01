@@ -399,6 +399,13 @@
       "ChatDeclaration": {
         "description": "What a provider declares of itself. The base holds no record of a provider anywhere else.",
         "properties": {
+          "account_ways": {
+            "description": "The ways a person's messenger account on this provider is read, `own` (their own sign-in) and `node` (the one\nsigned in on a node of theirs); none named offers both.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "can": {
             "description": "Its capabilities.",
             "items": {
