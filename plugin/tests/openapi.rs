@@ -214,7 +214,10 @@ async fn every_receiving_side_route_of_the_document_is_served() {
   let routes = routes(Side::Receiver);
   assert_eq!(routes.len(), 10);
   for (method, path) in routes {
-    let path = path.replace("{roomId}", "-100").replace("{messageId}", "5");
+    let path = path
+      .replace("{roomId}", "-100")
+      .replace("{messageId}", "5")
+      .replace("{accountId}", "77");
     let request = Request::builder()
       .method(method.as_str())
       .uri(&path)
@@ -619,12 +622,9 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
     node: Some("a-node".into()),
     rooms,
   };
-  let accounts = Page {
-    items: vec![account(77, vec![room(-100, Some(5))]), account(78, vec![])],
-    more: false,
-  };
+  let asked = account(77, vec![room(-100, Some(5))]);
   bodies.valid("get", "/rooms", Answer(200), &page);
-  bodies.valid("get", "/accounts", Answer(200), &accounts);
+  bodies.valid("get", "/accounts/{accountId}", Answer(200), &asked);
   bodies.valid("get", "/rooms/{roomId}", Answer(200), &room(-100, None));
   let full = HandedMessage {
     origin: MessageOrigin::Edit,
@@ -788,12 +788,7 @@ fn a_body_not_of_its_route_shape_is_not_valid() {
   receiver.invalid("put", message, Request, missing);
   receiver.invalid("patch", message, Request, json!({ "gatherFailure": "Too large." }));
   receiver.invalid("get", "/rooms", Answer(200), json!({ "items": [{ "id": -100 }], "more": false }));
-  receiver.invalid(
-    "get",
-    "/accounts",
-    Answer(200),
-    json!({ "items": [{ "mode": "node" }], "more": false }),
-  );
+  receiver.invalid("get", "/accounts/{accountId}", Answer(200), json!({ "mode": "node" }));
   receiver.invalid("post", "/avatar-changes", Request, json!({ "roomIds": [], "personIds": [] }));
 }
 
@@ -858,12 +853,8 @@ fn the_queries_and_keys_state_their_parameters() {
     [owned("roomId", "path", true), owned("via", "query", true)]
   );
   assert_eq!(
-    names(&receiver, "/accounts"),
-    [
-      owned("after", "query", false),
-      owned("limit", "query", false),
-      owned("via", "query", true)
-    ]
+    names(&receiver, "/accounts/{accountId}"),
+    [owned("accountId", "path", true), owned("via", "query", true)]
   );
   let handed = |method: &str| -> Vec<(String, String, bool)> {
     let mut names: Vec<_> = receiver["paths"]["/rooms/{roomId}/messages/{messageId}"][method]["parameters"]

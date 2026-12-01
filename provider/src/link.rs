@@ -21,7 +21,7 @@ use crate::parts::Outgoing;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
-  AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
+  AccountQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
   ReceiverRoom, RoomQuery, RoomsQuery,
 };
 
@@ -410,11 +410,16 @@ impl ChatReceiver for ChatReceiverLink {
     Ok(page)
   }
 
-  async fn accounts(&self, query: AccountsQuery) -> Result<Page<ReceiverAccount>, ChatFailure> {
+  async fn account(
+    &self,
+    account_id: i64,
+    query: AccountQuery,
+  ) -> Result<Option<ReceiverAccount>, ChatFailure> {
     let call = Call::query(&query);
-    match self.call(Method::GET, "accounts", call).await {
-      Ok((_, page)) => Ok(page),
-      // A receiving side that serves no such route asks no account to be read.
+    let route = format!("accounts/{account_id}");
+    match self.call(Method::GET, &route, call).await {
+      Ok((_, account)) => Ok(Some(account)),
+      // A receiving side answering `not-found`, or serving no such route, asks nothing of the account.
       Err(LinkFailure::Answered {
         answer:
           Some(WireError {
@@ -422,10 +427,7 @@ impl ChatReceiver for ChatReceiverLink {
             ..
           }),
         ..
-      }) => Ok(Page {
-        items: Vec::new(),
-        more: false,
-      }),
+      }) => Ok(None),
       Err(failure) => Err(failure.into()),
     }
   }

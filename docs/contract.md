@@ -264,11 +264,11 @@ speaks through them:
 - A message a provider hands over from a person's messenger account names that `accountId` in the hand-over's
   query, so the receiving side keeps the line, and the room it stands in, as that person's. Left out, the
   provider read the room through its own account, as it always did.
-- A provider asks which of the receiving side's people it is asked to read through their own accounts, and what
-  it is asked to read of each, with `GET /accounts` (`protocol.md`). An account standing there is the asking for
-  its own one-to-one chats; a room the receiving side holds is read through that account only where the entry
-  lists it. What the provider's own account reads is untouched: the rooms of `GET /rooms` and the `read` of a
-  room asked through `GET /rooms/{roomId}`.
+- A provider asks whether it is to read one person's account, and what of it, with
+  `GET /accounts/{accountId}` (`protocol.md`), for each account it can reach. Being asked of an account is the
+  asking for its own one-to-one chats; a room the receiving side holds is read through that account only where
+  the answer lists it. What the provider's own account reads is untouched: the rooms of `GET /rooms` and the
+  `read` of a room asked through `GET /rooms/{roomId}`.
 
 The base carries the number and reads nothing of it: which accounts a provider may read, what each one is asked
 to read, and what becomes of a line read through it are the receiving side's, as which account a number stands
@@ -509,7 +509,7 @@ hands the bytes over:
 | presence changed | whether people are reachable now, as a `PresenceChange` (see "Typing and presence") |
 | room | one room as the receiving side holds it, a `ReceiverRoom`: whether it listens to the room, whether it asked for the room to be read, and the oldest message it holds of it; none where it holds nothing of the room |
 | rooms | a page of the provider's rooms whose past it may read back, each a `ReceiverRoom` |
-| accounts | a page of the person messenger accounts whose rooms it asks this provider to read, each a `ReceiverAccount`: the account's number, the way the person set it (`own` with a `handle`, or `node` naming the person's node), and the rooms of it it asks to read; a receiving side that asks for none answers an empty page |
+| account | whether it asks this provider to read one person's messenger account, as a `ReceiverAccount`: the account's number, the way the person set it (`own` with a `handle`, or `node` naming the person's node), and the rooms of it it asks to read; null where it asks for nothing of that account |
 
 The receiving side keeps what it is handed whatever its origin. A provider never hands a message over as
 already kept.

@@ -844,7 +844,7 @@
         "type": "object"
       },
       "ReceiverAccount": {
-        "description": "A person messenger account whose rooms the receiving side asks a provider to read: the account's number, as\nthe receiving side knows it, and the way the person set it there (`contract.md`, \"The account a call is\nfor\"), which is how the provider reaches it, with the rooms of that account it asks to read.",
+        "description": "A person messenger account the receiving side asks a provider to read: the account's number, as the\nreceiving side knows it, and the way the person set it there (`contract.md`, \"The account a call is for\"),\nwhich is how the provider reaches it, with the rooms of that account it asks to read.",
         "properties": {
           "accountId": {
             "format": "int64",
@@ -876,25 +876,6 @@
         "required": [
           "accountId",
           "mode"
-        ],
-        "type": "object"
-      },
-      "ReceiverAccountPage": {
-        "description": "One page of a list: its items, and whether anything stands past the last of them.",
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ReceiverAccount"
-            },
-            "type": "array"
-          },
-          "more": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "more"
         ],
         "type": "object"
       },
@@ -1075,33 +1056,18 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/accounts": {
+    "/accounts/{accountId}": {
       "get": {
-        "operationId": "listAccounts",
+        "operationId": "getAccount",
         "parameters": [
           {
-            "in": "query",
-            "name": "after",
-            "required": false,
+            "description": "The person account's number.",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
             "schema": {
               "format": "int64",
-              "type": [
-                "integer",
-                "null"
-              ]
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "format": "uint32",
-              "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -1118,7 +1084,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReceiverAccountPage"
+                  "$ref": "#/components/schemas/ReceiverAccount"
                 }
               }
             },
@@ -1130,6 +1096,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
           "500": {
             "$ref": "#/components/responses/Failed"
           },
@@ -1137,13 +1106,14 @@
             "$ref": "#/components/responses/NotReady"
           }
         },
-        "summary": "A page of the person messenger accounts whose rooms the receiving side asks the asking provider to read, in ascending order of account number and only those after `after`; an empty page where it asks for none.",
+        "summary": "Whether the receiving side asks the asking provider to read one person's messenger account, and what of it: its way and the rooms of it to read; `not-found` where it asks for nothing of the account.",
         "tags": [
           "rooms"
         ],
         "x-codes": [
           "bad-request",
           "unauthorized",
+          "not-found",
           "not-ready",
           "failed"
         ]

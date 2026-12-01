@@ -11,7 +11,7 @@ use axum::http::Request;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
-  AccountsQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode, GatheredPatch,
+  AccountQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode, GatheredPatch,
   HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, RETRY_AFTER_SECONDS,
   ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery, WireError, receiver_router,
 };
@@ -31,7 +31,7 @@ enum Taken {
   Deleted(bmo_chat_client::Deletion),
   Room(i64, RoomQuery),
   Rooms(RoomsQuery),
-  Accounts(AccountsQuery),
+  Account(i64, AccountQuery),
 }
 
 /// A hand-over as the stand-in keeps it, read through the provider's own account.
@@ -70,7 +70,7 @@ impl Desk {
     Ok(())
   }
 
-  /// The person accounts it asks to be read, in ascending order of account number.
+  /// The person accounts it asks to be read, each with the rooms of it it asks for.
   fn accounts() -> Vec<ReceiverAccount> {
     [
       ReceiverAccount {
@@ -178,16 +178,13 @@ impl ChatReceiver for Desk {
     self.take(Taken::Room(room_id, query))?;
     Ok(Desk::rooms().into_iter().find(|room| room.id == room_id))
   }
-  async fn accounts(&self, query: AccountsQuery) -> Result<Vec<ReceiverAccount>, WireError> {
-    self.take(Taken::Accounts(query.clone()))?;
-    let mut accounts = Desk::accounts();
-    if let Some(after) = query.after {
-      accounts.retain(|account| account.account_id > after);
-    }
-    if let Some(limit) = query.limit {
-      accounts.truncate(limit as usize);
-    }
-    Ok(accounts)
+  async fn account(
+    &self,
+    account_id: i64,
+    query: AccountQuery,
+  ) -> Result<Option<ReceiverAccount>, WireError> {
+    self.take(Taken::Account(account_id, query))?;
+    Ok(Desk::accounts().into_iter().find(|account| account.account_id == account_id))
   }
 
   async fn rooms(&self, query: RoomsQuery) -> Result<Vec<ReceiverRoom>, WireError> {
@@ -594,38 +591,30 @@ async fn a_hand_over_read_through_a_persons_account_arrives_naming_that_account(
 }
 
 #[tokio::test]
-async fn the_accounts_to_be_read_are_paged_by_asking_the_receiving_side_for_one_more_than_the_limit() {
+async fn an_account_the_receiving_side_asks_to_be_read_is_answered_with_its_rooms() {
   let desk = Arc::new(Desk::default());
   let router = router(&desk);
-  let ids = |answer: &Value| -> Vec<i64> {
-    answer["items"]
-      .as_array()
-      .unwrap()
-      .iter()
-      .map(|account| account["accountId"].as_i64().unwrap())
-      .collect()
-  };
-  let (status, page) = call(&router, "GET", "/accounts?via=stand-in&limit=1", None).await;
-  assert_eq!((status, ids(&page), page["more"].clone()), (200, vec![77], json!(true)));
-  let (status, page) = call(&router, "GET", "/accounts?via=stand-in&after=77", None).await;
-  assert_eq!((status, ids(&page), page["more"].clone()), (200, vec![78], json!(false)));
-  let (status, page) = call(&router, "GET", "/accounts?via=stand-in", None).await;
-  let rooms = |account: &Value| -> Vec<i64> {
-    account["rooms"]
-      .as_array()
-      .map_or(Vec::new(), |rooms| rooms.iter().map(|room| room["id"].as_i64().unwrap()).collect())
-  };
+  let (status, answer) = call(&router, "GET", "/accounts/77?via=stand-in", None).await;
+  let rooms: Vec<i64> = answer["rooms"]
+    .as_array()
+    .unwrap()
+    .iter()
+    .map(|room| room["id"].as_i64().unwrap())
+    .collect();
+
+  assert_eq!((status, answer["accountId"].as_i64(), rooms), (200, Some(77), vec![-100]));
   assert_eq!(
-    (status, ids(&page), rooms(&page["items"][0]), rooms(&page["items"][1])),
-    (200, vec![77, 78], vec![-100], Vec::<i64>::new()),
-    "an account carries the rooms of it the receiving side asks to read, and none where it asks for no room"
+    call(&router, "GET", "/accounts/79?via=stand-in", None).await.0,
+    404,
+    "an account the receiving side asks nothing of is answered as no account"
   );
-  let asked = |after, limit| {
-    Taken::Accounts(AccountsQuery {
-      via: "stand-in".into(),
-      after,
-      limit,
-    })
+  let asked = |account_id| {
+    Taken::Account(
+      account_id,
+      AccountQuery {
+        via: "stand-in".into(),
+      },
+    )
   };
-  assert_eq!(desk.taken(), [asked(None, Some(2)), asked(Some(77), None), asked(None, None)]);
+  assert_eq!(desk.taken(), [asked(77), asked(79)]);
 }

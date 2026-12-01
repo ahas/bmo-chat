@@ -20,7 +20,7 @@ use crate::modes::{ChatModeStanding, ChatReadMode, ChatVoice};
 use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountsQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount, ReceiverRoom,
+  AccountQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount, ReceiverRoom,
   RoomQuery, RoomsQuery,
 };
 use crate::refusal::ChatRefusal;
@@ -92,14 +92,16 @@ pub trait ChatReceiver: Send + Sync {
   /// A page of the provider's rooms whose past it may read back, in ascending order of room number.
   async fn rooms(&self, query: RoomsQuery) -> Result<Page<ReceiverRoom>, ChatFailure>;
 
-  /// The person messenger accounts whose rooms the receiving side asks this provider to read, in ascending
-  /// order of account number. The default asks for none, so a caller that reads no person's account reads its
-  /// own alone; the link reads a receiving side that serves no such route as asking for none.
-  async fn accounts(&self, _query: AccountsQuery) -> Result<Page<ReceiverAccount>, ChatFailure> {
-    Ok(Page {
-      items: Vec::new(),
-      more: false,
-    })
+  /// Whether this provider is asked to read one person's messenger account, and what of it: null where the
+  /// receiving side asks for nothing of it. The default asks for nothing, so a caller that reads no person's
+  /// account reads its own alone; the link reads a receiving side answering `not-found`, or serving no such
+  /// route, as asking for nothing.
+  async fn account(
+    &self,
+    _account_id: i64,
+    _query: AccountQuery,
+  ) -> Result<Option<ReceiverAccount>, ChatFailure> {
+    Ok(None)
   }
 }
 

@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use bmo_chat_client::{
-  AccountRoomsQuery, AccountsQuery, AvatarChange, AvatarsQuery, ChatAvatar, ChatContact, ChatDeclaration,
+  AccountQuery, AccountRoomsQuery, AvatarChange, AvatarsQuery, ChatAvatar, ChatContact, ChatDeclaration,
   ChatHealth, ChatMembers, ChatSendRequest, ChatSent, ChatStartRequest, ContactsQuery, Deletion,
   DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode, FilesQuery, GatheredPatch,
   HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange, ProviderOwner, ProviderRoom,
@@ -621,17 +621,20 @@ fn receiver_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
     },
     Route {
       method: "get",
-      path: "/accounts",
-      id: "listAccounts",
+      path: "/accounts/{accountId}",
+      id: "getAccount",
       tag: "rooms",
-      summary: "A page of the person messenger accounts whose rooms the receiving side asks the asking provider \
-        to read, in ascending order of account number and only those after `after`; an empty page where it asks \
-        for none.",
-      parameters: query::<AccountsQuery>(generator),
+      summary: "Whether the receiving side asks the asking provider to read one person's messenger account, and \
+        what of it: its way and the rooms of it to read; `not-found` where it asks for nothing of the account.",
+      parameters: [
+        vec![key(generator, "accountId", "The person account's number.")],
+        query::<AccountQuery>(generator),
+      ]
+      .concat(),
       body: None,
       parts: false,
-      answers: vec![(200, json_answer::<Page<ReceiverAccount>>(generator))],
-      codes: codes(true, &waits),
+      answers: vec![(200, json_answer::<ReceiverAccount>(generator))],
+      codes: codes(true, &[ErrorCode::NotFound, ErrorCode::NotReady, ErrorCode::Failed]),
     },
     Route {
       method: "put",

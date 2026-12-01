@@ -25,7 +25,7 @@ use crate::message::{GatheredPatch, HandedMessage, MessageFile};
 use crate::parts::arrived;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
+  AccountQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
   ReceiverRoom, RoomQuery, RoomsQuery,
 };
 
@@ -97,11 +97,15 @@ pub trait ChatReceiver: Send + Sync {
   /// more than its caller's limit, to tell whether more stand past the page it answers.
   async fn rooms(&self, query: RoomsQuery) -> Result<Vec<ReceiverRoom>, WireError>;
 
-  /// The person messenger accounts whose rooms the provider `via` is asked to read, in ascending order of
-  /// account number, only those after `after`, at most `limit`. The default asks for none, for a receiving
-  /// side that reads every room through one account.
-  async fn accounts(&self, _query: AccountsQuery) -> Result<Vec<ReceiverAccount>, WireError> {
-    Ok(Vec::new())
+  /// Whether the provider `via` is asked to read the person's account, and what of it: null where the
+  /// receiving side asks for nothing of that account, which it does where the person set no account on that
+  /// service. The default asks for nothing, for a receiving side that reads every room through one account.
+  async fn account(
+    &self,
+    _account_id: i64,
+    _query: AccountQuery,
+  ) -> Result<Option<ReceiverAccount>, WireError> {
+    Ok(None)
   }
 }
 
@@ -117,7 +121,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
   Router::new()
     .route("/rooms", get(rooms))
     .route("/rooms/{room_id}", get(room))
-    .route("/accounts", get(accounts))
+    .route("/accounts/{account_id}", get(account))
     .route("/rooms/{room_id}/messages/{message_id}", put(hand_over).patch(gathered))
     .route("/avatar-changes", post(avatars_changed))
     .route("/reaction-changes", post(reactions_changed))
@@ -240,24 +244,23 @@ async fn room(
   Ok(Json(room))
 }
 
-async fn accounts(
+async fn account(
   State(served): State<Served>,
-  asked: Result<Query<AccountsQuery>, QueryRejection>,
-) -> Answered<Page<ReceiverAccount>> {
-  let asked = query(asked)?;
-  let limit = asked.limit;
-  let mut items = served
-    .receiver
-    .accounts(AccountsQuery {
-      limit: limit.map(|limit| limit.saturating_add(1)),
-      ..asked
-    })
-    .await?;
-  let more = limit.is_some_and(|limit| items.len() > limit as usize);
-  if let Some(limit) = limit {
-    items.truncate(limit as usize);
-  }
-  Ok(Json(Page { items, more }))
+  method: Method,
+  uri: Uri,
+  path: Result<Path<i64>, PathRejection>,
+  asked: Result<Query<AccountQuery>, QueryRejection>,
+) -> Answered<ReceiverAccount> {
+  let account_id = keys(&method, &uri, path)?;
+  let account = served.receiver.account(account_id, query(asked)?).await?;
+  let account = account.ok_or_else(|| {
+    Answer(WireError::new(
+      ErrorCode::NotFound,
+      format!("Nothing is asked of account {account_id}."),
+    ))
+  })?;
+
+  Ok(Json(account))
 }
 
 /// A message handed over, its body JSON or multipart; answered as held, its files withheld. The query may

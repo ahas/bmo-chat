@@ -930,20 +930,11 @@ macro_rules! fixtures {
         ]
       }
 
-      /// The queries for the accounts to read, in the order a page answers them.
-      pub fn accounts_queries() -> Vec<AccountsQuery> {
-        vec![
-          AccountsQuery {
-            via: "stand-in".into(),
-            after: None,
-            limit: None,
-          },
-          AccountsQuery {
-            via: "stand-in".into(),
-            after: Some(77),
-            limit: Some(1),
-          },
-        ]
+      /// The query a provider asks one person's account with.
+      pub fn account_queries() -> Vec<AccountQuery> {
+        vec![AccountQuery {
+          via: "stand-in".into(),
+        }]
       }
 
       /// The person accounts whose rooms the stand-in receiving side asks to be read.
@@ -962,20 +953,6 @@ macro_rules! fixtures {
             handle: Some("someone".into()),
             node: None,
             rooms: vec![],
-          },
-        ]
-      }
-
-      /// The pages answering `accounts_queries`, in the same order.
-      pub fn account_pages() -> Vec<Page<ReceiverAccount>> {
-        vec![
-          Page {
-            items: receiver_accounts(),
-            more: false,
-          },
-          Page {
-            items: receiver_accounts()[1..].to_vec(),
-            more: false,
           },
         ]
       }
@@ -1115,13 +1092,12 @@ fn every_receiving_side_body_and_the_error_shape_cross_both_ways() {
   crosses("receiving-side room", on_provider::receiver_rooms(), on_client::receiver_rooms());
   crosses("rooms query", on_provider::rooms_queries(), on_client::rooms_queries());
   crosses("rooms page", on_provider::room_pages(), on_client::room_pages());
-  crosses("accounts query", on_provider::accounts_queries(), on_client::accounts_queries());
+  crosses("account query", on_provider::account_queries(), on_client::account_queries());
   crosses(
     "receiving-side account",
     on_provider::receiver_accounts(),
     on_client::receiver_accounts(),
   );
-  crosses("account page", on_provider::account_pages(), on_client::account_pages());
   crosses("handover query", on_provider::handover_queries(), on_client::handover_queries());
   crosses("error", on_provider::wire_errors(), on_client::wire_errors());
 }
@@ -1849,7 +1825,7 @@ enum Took {
   PresenceChanged(bmo_chat_client::PresenceChange),
   Room(i64, bmo_chat_client::RoomQuery),
   Rooms(bmo_chat_client::RoomsQuery),
-  Accounts(bmo_chat_client::AccountsQuery),
+  Account(i64, bmo_chat_client::AccountQuery),
 }
 
 /// A stand-in receiving side that keeps every call and the messages it is handed, or answers each call with
@@ -1971,19 +1947,17 @@ impl bmo_chat_client::ChatReceiver for Taker {
     Ok(rooms)
   }
 
-  async fn accounts(
+  async fn account(
     &self,
-    query: bmo_chat_client::AccountsQuery,
-  ) -> Result<Vec<bmo_chat_client::ReceiverAccount>, bmo_chat_client::WireError> {
-    self.take(Took::Accounts(query.clone()))?;
-    let mut accounts: Vec<_> = on_client::receiver_accounts()
-      .into_iter()
-      .filter(|account| query.after.is_none_or(|after| account.account_id > after))
-      .collect();
-    if let Some(limit) = query.limit {
-      accounts.truncate(limit as usize);
-    }
-    Ok(accounts)
+    account_id: i64,
+    query: bmo_chat_client::AccountQuery,
+  ) -> Result<Option<bmo_chat_client::ReceiverAccount>, bmo_chat_client::WireError> {
+    self.take(Took::Account(account_id, query))?;
+    Ok(
+      on_client::receiver_accounts()
+        .into_iter()
+        .find(|account| account.account_id == account_id),
+    )
   }
 }
 
@@ -2073,8 +2047,15 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
     },
     "a hand-over naming the account it was read through is answered as any other"
   );
-  for (query, page) in on_provider::accounts_queries().into_iter().zip(on_provider::account_pages()) {
-    assert_eq!(link.accounts(query).await.unwrap(), page);
+  for query in on_provider::account_queries() {
+    let asked = link.account(77, query.clone()).await.unwrap();
+
+    assert_eq!(asked, on_provider::receiver_accounts().swap_remove(0).into());
+    assert_eq!(
+      link.account(79, query).await.unwrap(),
+      None,
+      "an account the receiving side asks nothing of reads as none"
+    );
   }
 
   let mut expected: Vec<Took> = KEYS
@@ -2114,13 +2095,9 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
     Box::new(on_client::handed_messages().swap_remove(1)),
   ));
   expected.extend(
-    on_client::accounts_queries()
+    on_client::account_queries()
       .into_iter()
-      .map(|query| bmo_chat_client::AccountsQuery {
-        limit: query.limit.map(|limit| limit + 1),
-        ..query
-      })
-      .map(Took::Accounts),
+      .flat_map(|query| [Took::Account(77, query.clone()), Took::Account(79, query)]),
   );
   assert_eq!(
     *taker.took.lock().unwrap(),

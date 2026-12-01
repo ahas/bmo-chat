@@ -50,21 +50,15 @@ pub struct HandoverQuery {
   pub account_id: Option<i64>,
 }
 
-/// The query of `GET /accounts`: the provider asking, and only the accounts after the account `after`, at most
-/// `limit`.
+/// The query of `GET /accounts/{accountId}`: the provider asking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AccountsQuery {
+pub struct AccountQuery {
   pub via: String,
-  #[serde(default, skip_serializing_if = "Option::is_none")]
-  pub after: Option<i64>,
-  #[serde(default, skip_serializing_if = "Option::is_none")]
-  pub limit: Option<u32>,
 }
 
-/// A person messenger account whose rooms the receiving side asks a provider to read: the account's number, as
-/// the receiving side knows it, and the way the person set it there (`contract.md`, "The account a call is
-/// for"), which is how the provider reaches it, with the rooms of that account it asks to read.
+/// A person messenger account the receiving side asks a provider to read: the account's number, as the
+/// receiving side knows it, and the way the person set it there (`contract.md`, "The account a call is for"),
+/// which is how the provider reaches it, with the rooms of that account it asks to read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReceiverAccount {
