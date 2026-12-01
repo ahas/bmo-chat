@@ -1,11 +1,12 @@
 //! The link to the receiving side against a receiving side listening on the loopback: every receiving-side
 //! route, its method, its token, its body and its answer, and offering a request again only while the
-//! connection is refused. No test waits on the real clock, and every listener a test starts is taken down
-//! before it ends.
+//! connection is refused. No test waits on the real clock, every listener a test starts is taken down before
+//! it ends, and every listener and every closed address stands on a loopback address of its own, so no test
+//! is handed another test's port or answers another test's request.
 
 use std::collections::BTreeSet;
-use std::net::SocketAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -102,6 +103,26 @@ fn receiving(handed: Handed) -> Router {
   Router::new().nest("/receiving", Router::new().route("/{*route}", any(take)).with_state(handed))
 }
 
+/// The next address of the loopback's `127.0.0.0/8`, which the interface answers whole. The middle pair of
+/// octets is this process's own and the last counts along it, so every listener and every closed address of
+/// the harness stands on an address of its own. A listener answers only on the address it is bound to, so a
+/// port one test frees is never taken by another test's listener and a request is never delivered to another
+/// test's server.
+fn own_loopback() -> Ipv4Addr {
+  static NEXT: AtomicU32 = AtomicU32::new(2);
+  let last = NEXT.fetch_add(1, Ordering::SeqCst);
+  assert!(last < 253, "the process has asked for every loopback address it may take");
+  let process = std::process::id();
+  Ipv4Addr::new(127, ((process >> 8) % 251) as u8 + 2, (process % 251) as u8 + 2, last as u8)
+}
+
+/// A listener holding a port on a loopback address of the test's own.
+async fn own_listener() -> TcpListener {
+  TcpListener::bind(SocketAddr::from((own_loopback(), 0)))
+    .await
+    .expect("the loopback takes a listener")
+}
+
 /// A server on the loopback, until it is closed.
 struct Listening {
   address: SocketAddr,
@@ -129,7 +150,7 @@ impl Listening {
   }
 
   async fn start(router: Router) -> Self {
-    Self::on(TcpListener::bind("127.0.0.1:0").await.unwrap(), router).await
+    Self::on(own_listener().await, router).await
   }
 
   fn base(&self) -> String {
@@ -142,10 +163,10 @@ impl Listening {
   }
 }
 
-/// An address nothing listens at.
+/// An address nothing listens at, on a loopback address of the test's own: its port is freed, and since
+/// nothing else ever listens on this address, a connection to it is refused for as long as the test wants.
 async fn closed_address() -> SocketAddr {
-  let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-  listener.local_addr().unwrap()
+  own_listener().await.local_addr().expect("a bound listener has an address")
 }
 
 /// A waiter that returns at once and keeps every interval it was asked to wait.
@@ -426,7 +447,7 @@ struct Restarting {
 impl ChatWait for Restarting {
   async fn wait(&self, _interval: Duration) {
     if self.waits.fetch_add(1, Ordering::SeqCst) == 1 {
-      let listener = TcpListener::bind(self.address).await.expect("the freed address binds again");
+      let listener = TcpListener::bind(self.address).await.expect("its own address binds again");
       let listening = Listening::on(listener, receiving(self.handed.clone())).await;
       *self.started.lock().unwrap() = Some(listening);
     }
@@ -463,7 +484,7 @@ async fn a_receiving_side_that_comes_back_within_the_window_is_handed_the_reques
 
 #[tokio::test]
 async fn a_connection_dropped_after_it_was_taken_is_never_offered_again() {
-  let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let listener = own_listener().await;
   let address = listener.local_addr().unwrap();
   let accepted = Arc::new(AtomicUsize::new(0));
   let counted = accepted.clone();
