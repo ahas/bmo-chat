@@ -13,15 +13,16 @@ use axum::extract::State;
 use axum::http::{Method, Request, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use bmo_chat_client::{
-  AccountRoomsQuery, AlbumItem, AvatarChange, AvatarsQuery, ChatAccountWay, ChatAvatar, ChatAvatarKind,
-  ChatContact, ChatContactKind, ChatDeclaration, ChatDialectDeclaration, ChatDialectLimits, ChatHealth,
-  ChatMarkup, ChatMediaRequest, ChatMember, ChatMembers, ChatMessengerAccount, ChatModeStanding,
-  ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatProviderClient, ChatReach, ChatReadMode,
-  ChatReceiver, ChatSend, ChatSendRequest, ChatSent, ChatStart, ChatStartRequest, ChatSticker, ChatVoice,
-  ContactsQuery, DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode, FileItem,
-  GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, MissedPicture,
-  MissedPictureReason, Page, ProviderOwner, ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts,
-  RoomKind, RoomQuery, RoomsQuery, StickerItem, WireError, receiver_router,
+  AccountRoomsQuery, AlbumItem, AttachedQuery, AvatarChange, AvatarsQuery, ChatAccountWay, ChatAttached,
+  ChatAvatar, ChatAvatarKind, ChatContact, ChatContactKind, ChatDeclaration, ChatDialectDeclaration,
+  ChatDialectLimits, ChatHealth, ChatMarkup, ChatMediaRequest, ChatMember, ChatMembers,
+  ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace, ChatNumbering,
+  ChatProviderClient, ChatReach, ChatReadMode, ChatReceiver, ChatSend, ChatSendRequest, ChatSent,
+  ChatStart, ChatStartRequest, ChatSticker, ChatVoice, ContactsQuery, DialectCheck, DialectChecked,
+  DialectRead, DialectReading, ErrorCode, FileItem, GatheredPatch, HandedMessage, HeldMessage,
+  InboundChatContext, MessageFile, MessageOrigin, MissedPicture, MissedPictureReason, Page, ProviderOwner,
+  ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery, StickerItem,
+  WireError, receiver_router,
 };
 use bmo_chat_plugin::{Side, openapi, openapi_json, tools};
 use serde::Serialize;
@@ -138,10 +139,18 @@ async fn the_provider_routes_are_exactly_those_the_client_calls() {
     client.avatar(ChatAvatarKind::Room, -100).await.err(),
     client.avatar(ChatAvatarKind::Person, 42).await.err(),
   ];
+  let node = ChatMessengerAccount {
+    mode: ChatAccountWay::Node,
+    handle: None,
+    node: Some("node-a".into()),
+  };
+  // A provider that serves no such route is read as one that cannot tell.
+  let attached = client.attached_person(&AttachedQuery::of(Some(77), &node)).await;
   stop.send(()).ok();
   served.await.expect("the stand-in stops cleanly");
 
   assert!(failures.iter().all(Option::is_some), "the stand-in serves nothing: {failures:?}");
+  assert_eq!(attached.unwrap(), ChatAttached { person_id: None });
   let documented = routes(Side::Provider);
   let called: BTreeSet<(String, String)> = calls
     .lock()
@@ -545,6 +554,9 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_provide
     };
     bodies.valid("get", "/contacts", Answer(200), &contacts);
   }
+  for person_id in [Some(42), None] {
+    bodies.valid("get", "/attached-person", Answer(200), &ChatAttached { person_id });
+  }
   for room_id in [None, Some(7)] {
     bodies.valid("get", "/owner", Answer(200), &ProviderOwner { room_id });
   }
@@ -831,6 +843,15 @@ fn the_queries_and_keys_state_their_parameters() {
     ]
   );
   assert_eq!(
+    names(&provider, "/attached-person"),
+    [
+      owned("accountId", "query", false),
+      owned("messengerHandle", "query", false),
+      owned("messengerMode", "query", true),
+      owned("messengerNode", "query", false)
+    ]
+  );
+  assert_eq!(
     names(&provider, "/rooms/{roomId}/messages/{messageId}/files"),
     [
       owned("messageId", "path", true),
@@ -932,6 +953,7 @@ fn every_refusal_and_the_wait_are_answered_at_their_status_in_the_error_shape() 
       ],
     ),
     ("get", "/contacts", &[("422", &["unsupported-capability"]), ("503", &["not-ready"])]),
+    ("get", "/attached-person", &[("422", &["platform"]), ("503", &["not-ready"])]),
     (
       "get",
       "/rooms/{roomId}/messages/{messageId}/files",

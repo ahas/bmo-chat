@@ -258,6 +258,14 @@ hands it only where the person set one, so a call for a person who set none is t
   saying that the provider attaches no person's own account, so no call meant for a person's own account goes
   out in another.
 
+A provider that attaches a person's own account says whose account it attached as, asked with
+`GET /attached-person` (`protocol.md`) with the person's messenger account and the account number the call is for:
+the number that account stands under in the provider's `people` space, the same number the lines that account says
+carry as their sender, or null where it cannot tell. The provider reads it from what the attached account says of
+itself on the platform, never from what the caller names, so the receiving side can link that sender to the person
+and read their own lines as theirs. A provider that supplies no answer of its own answers null, and one that
+attaches no person's account is refused `platform` by the base, as any call carrying a messenger account is.
+
 An account number names a person's account inbound as well, where a provider reads chats rather than only
 speaks through them:
 

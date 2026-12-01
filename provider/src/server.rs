@@ -22,7 +22,9 @@ use crate::bodies::{
   ProviderOwner, ProviderRoom,
 };
 use crate::capability::ChatCapability;
-use crate::contacts::{ChatContact, ChatStartRequest, ChatStartResult, ContactsQuery};
+use crate::contacts::{
+  AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ChatStartResult, ContactsQuery,
+};
 use crate::declaration::ChatDeclaration;
 use crate::error::{ErrorCode, WireError};
 use crate::media::{ChatMediaRequest, ChatMediaResult, FilesQuery};
@@ -46,6 +48,7 @@ pub fn provider_router(provider: Arc<dyn ChatProvider>, token: impl Into<String>
     .route("/sends", post(send))
     .route("/rooms", get(account_rooms).post(start_chat))
     .route("/contacts", get(contacts))
+    .route("/attached-person", get(attached_person))
     .route("/rooms/{room_id}", get(room))
     .route("/rooms/{room_id}/members", get(members))
     .route("/owner", get(owner))
@@ -218,6 +221,22 @@ async fn contacts(
     return Err(refusal.into());
   }
   Ok(Json(asked.page(provider.contacts_through(asked.account_id, messenger.as_ref()).await?)))
+}
+
+/// The person number of the account the query's messenger account attaches as, or null where the provider cannot
+/// tell; refused where the provider attaches no person's account.
+async fn attached_person(
+  State(served): State<Served>,
+  asked: Result<Query<AttachedQuery>, QueryRejection>,
+) -> Answered<ChatAttached> {
+  let asked = query(asked)?;
+  let provider = ready(&served)?;
+  let messenger = asked.messenger_account();
+  if let Some(refusal) = provider.unattached(Some(&messenger)) {
+    return Err(refusal.into());
+  }
+  let person_id = provider.attached_person(asked.account_id, &messenger).await?;
+  Ok(Json(ChatAttached { person_id }))
 }
 
 async fn room(

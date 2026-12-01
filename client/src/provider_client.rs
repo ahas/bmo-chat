@@ -16,7 +16,7 @@ use crate::bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
   ProviderOwner, ProviderRoom,
 };
-use crate::contacts::{ChatContact, ChatStartRequest, ContactsQuery};
+use crate::contacts::{AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ContactsQuery};
 use crate::declaration::ChatDeclaration;
 use crate::error::{ErrorCode, WireError};
 use crate::file_body::read_with_parts;
@@ -170,6 +170,16 @@ impl ChatProviderClient {
   /// `unsupported-capability`.
   pub async fn contacts(&self, query: &ContactsQuery) -> Result<Page<ChatContact>, ClientFailure> {
     self.get_with("contacts", query).await
+  }
+
+  /// `GET /attached-person`: the person number of the account the query's messenger account attaches as, or null
+  /// where the provider cannot tell. A provider that serves no such route, answered `no-route`, is read as answering
+  /// null; one that attaches no person's account comes back as `ClientFailure::Answered` with `platform`.
+  pub async fn attached_person(&self, query: &AttachedQuery) -> Result<ChatAttached, ClientFailure> {
+    match self.get_with("attached-person", query).await {
+      Err(failure) if failure.code() == Some(ErrorCode::NoRoute) => Ok(ChatAttached { person_id: None }),
+      answered => answered,
+    }
   }
 
   /// `GET /rooms/{roomId}`. A room the provider knows nothing of comes back as `ClientFailure::Answered` with

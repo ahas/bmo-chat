@@ -187,3 +187,50 @@ impl ContactsQuery {
     }
   }
 }
+
+/// The query of `GET /attached-person`: the person's messenger account a call hands, its members laid flat as a query
+/// takes them, and the account the call is for, where it names one (`contract.md`, "The account a call is for").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachedQuery {
+  /// The account the call is for.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub account_id: Option<i64>,
+  /// The way of the person's messenger account.
+  pub messenger_mode: ChatAccountWay,
+  /// The handle of that account, where it is the person's own sign-in and names one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_handle: Option<String>,
+  /// The node that account is signed in on, where it is read through a node.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_node: Option<String>,
+}
+
+impl AttachedQuery {
+  /// The query asking whose account `account` attaches as, for the account `account_id` names.
+  pub fn of(account_id: Option<i64>, account: &ChatMessengerAccount) -> Self {
+    Self {
+      account_id,
+      messenger_mode: account.mode,
+      messenger_handle: account.handle.clone(),
+      messenger_node: account.node.clone(),
+    }
+  }
+
+  /// The person's messenger account the query names.
+  pub fn messenger_account(&self) -> ChatMessengerAccount {
+    ChatMessengerAccount {
+      mode: self.messenger_mode,
+      handle: self.messenger_handle.clone(),
+      node: self.messenger_node.clone(),
+    }
+  }
+}
+
+/// The answer of `GET /attached-person`: the person number the attached account stands under in the provider's
+/// `people` space, the sender its own lines carry, or null where the provider cannot tell.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatAttached {
+  pub person_id: Option<i64>,
+}

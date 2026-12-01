@@ -192,6 +192,18 @@ pub trait ChatProvider: Send + Sync {
     self.contacts(account_id).await
   }
 
+  /// The person number the account `messenger` attaches as stands under in the provider's `people` space, read from
+  /// what that account says of itself, for the account `account_id` names (`contract.md`, "The account a call is
+  /// for"). The base asks it only of a provider that attaches people's accounts; one that supplies no answer of its
+  /// own cannot tell, and answers null.
+  async fn attached_person(
+    &self,
+    _account_id: Option<i64>,
+    _messenger: &ChatMessengerAccount,
+  ) -> Result<Option<i64>, ChatFailure> {
+    Ok(None)
+  }
+
   /// The members of a room (`contract.md`, "The members of a room"). The base asks only a provider that declares
   /// `memberList`; one that supplies no list of its own refuses with `unsupported-capability`.
   async fn members(&self, _room_id: i64) -> Result<ChatMembersResult, ChatFailure> {

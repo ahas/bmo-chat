@@ -217,6 +217,22 @@
           }
         ]
       },
+      "ChatAttached": {
+        "description": "The answer of `GET /attached-person`: the person number the attached account stands under in the provider's\n`people` space, the sender its own lines carry, or null where the provider cannot tell.",
+        "properties": {
+          "personId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "type": "object"
+      },
       "ChatAvatar": {
         "description": "One picture a provider keeps: its subject, and when the picture kept now was taken.",
         "properties": {
@@ -2068,6 +2084,101 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/attached-person": {
+      "get": {
+        "operationId": "getAttachedPerson",
+        "parameters": [
+          {
+            "description": "The account the call is for.",
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "description": "The account the call is for.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The handle of that account, where it is the person's own sign-in and names one.",
+            "in": "query",
+            "name": "messengerHandle",
+            "required": false,
+            "schema": {
+              "description": "The handle of that account, where it is the person's own sign-in and names one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The way of the person's messenger account.",
+            "in": "query",
+            "name": "messengerMode",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChatAccountWay",
+              "description": "The way of the person's messenger account."
+            }
+          },
+          {
+            "description": "The node that account is signed in on, where it is read through a node.",
+            "in": "query",
+            "name": "messengerNode",
+            "required": false,
+            "schema": {
+              "description": "The node that account is signed in on, where it is read through a node.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAttached"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "422": {
+            "$ref": "#/components/responses/Platform"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotReady"
+          }
+        },
+        "summary": "The person number of the account the messenger account `messengerMode` names attaches as, in the provider's `people` space, for the account `accountId` names: the sender its own lines carry, or null where the provider cannot tell; refused `platform` where the provider attaches no person's account.",
+        "tags": [
+          "contacts"
+        ],
+        "x-codes": [
+          "bad-request",
+          "unauthorized",
+          "platform",
+          "not-ready",
+          "failed"
+        ]
+      }
+    },
     "/avatars": {
       "get": {
         "operationId": "listAvatars",

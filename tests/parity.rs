@@ -545,6 +545,29 @@ macro_rules! fixtures {
         ]
       }
 
+      /// The queries asking whose account a person's messenger account attaches as, and below, the answer to
+      /// each in the same order: a node's account the provider tells, and a sign-in it cannot.
+      pub fn attached_queries() -> Vec<AttachedQuery> {
+        vec![
+          AttachedQuery {
+            account_id: Some(77),
+            messenger_mode: ChatAccountWay::Node,
+            messenger_handle: None,
+            messenger_node: Some("node-a".into()),
+          },
+          AttachedQuery {
+            account_id: None,
+            messenger_mode: ChatAccountWay::Own,
+            messenger_handle: Some("someone".into()),
+            messenger_node: None,
+          },
+        ]
+      }
+
+      pub fn attached() -> Vec<ChatAttached> {
+        vec![ChatAttached { person_id: Some(42) }, ChatAttached { person_id: None }]
+      }
+
       pub fn contact_pages() -> Vec<Page<ChatContact>> {
         vec![
           Page {
@@ -1073,6 +1096,8 @@ fn every_room_owner_and_dialect_body_crosses_both_ways() {
   crosses("contact", on_provider::contacts(), on_client::contacts());
   crosses("contacts query", on_provider::contact_queries(), on_client::contact_queries());
   crosses("contacts page", on_provider::contact_pages(), on_client::contact_pages());
+  crosses("attached query", on_provider::attached_queries(), on_client::attached_queries());
+  crosses("attached", on_provider::attached(), on_client::attached());
   crosses("start", on_provider::starts(), on_client::starts());
   crosses("owner", on_provider::provider_owners(), on_client::provider_owners());
   crosses("dialect reading asked", on_provider::dialect_reads(), on_client::dialect_reads());
@@ -1470,6 +1495,7 @@ struct Stand {
   fetches: Mutex<Vec<bmo_chat::ChatMediaRequest>>,
   rooms: Mutex<Vec<i64>>,
   contacts_for: Mutex<Vec<(Option<i64>, Option<bmo_chat::ChatMessengerAccount>)>>,
+  attached_for: Mutex<Vec<(Option<i64>, bmo_chat::ChatMessengerAccount)>>,
   owners: AtomicUsize,
 }
 
@@ -1487,6 +1513,7 @@ impl Stand {
       fetches: Mutex::default(),
       rooms: Mutex::default(),
       contacts_for: Mutex::default(),
+      attached_for: Mutex::default(),
       owners: AtomicUsize::new(0),
     }
   }
@@ -1564,6 +1591,19 @@ impl bmo_chat::ChatProvider for Stand {
     let mut listed = on_provider::contacts();
     listed.reverse();
     Ok(listed)
+  }
+
+  async fn attached_person(
+    &self,
+    account_id: Option<i64>,
+    messenger: &bmo_chat::ChatMessengerAccount,
+  ) -> Result<Option<i64>, bmo_chat::ChatFailure> {
+    self.attached_for.lock().unwrap().push((account_id, messenger.clone()));
+    let position = on_provider::attached_queries()
+      .iter()
+      .position(|query| query.messenger_account() == *messenger)
+      .expect("a fixture's messenger account");
+    Ok(on_provider::attached()[position].person_id)
   }
 
   async fn start_chat(
@@ -1704,6 +1744,14 @@ async fn every_provider_route_is_served_by_the_real_router_and_answered_to_the_r
     .map(|query| (query.account_id, query.messenger_account().unwrap()))
     .collect();
   assert_eq!(*stand.contacts_for.lock().unwrap(), accounts);
+  for (query, attached) in on_client::attached_queries().iter().zip(on_client::attached()) {
+    assert_eq!(client.attached_person(query).await.unwrap(), attached, "{query:?}");
+  }
+  let attaching: Vec<(Option<i64>, bmo_chat::ChatMessengerAccount)> = on_provider::attached_queries()
+    .iter()
+    .map(|query| (query.account_id, query.messenger_account()))
+    .collect();
+  assert_eq!(*stand.attached_for.lock().unwrap(), attaching);
   for (start, room) in on_client::starts().iter().zip(on_client::provider_rooms()) {
     assert_eq!(client.start_chat(start).await.unwrap(), room, "{start:?}");
   }

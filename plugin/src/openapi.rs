@@ -6,11 +6,12 @@
 use std::collections::BTreeMap;
 
 use bmo_chat_client::{
-  AccountQuery, AccountRoomsQuery, AvatarChange, AvatarsQuery, ChatAvatar, ChatContact, ChatDeclaration,
-  ChatHealth, ChatMembers, ChatSendRequest, ChatSent, ChatStartRequest, ContactsQuery, Deletion,
-  DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode, FilesQuery, GatheredPatch,
-  HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange, ProviderOwner, ProviderRoom,
-  ReactionChange, ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery, TypingMark, WireError,
+  AccountQuery, AccountRoomsQuery, AttachedQuery, AvatarChange, AvatarsQuery, ChatAttached, ChatAvatar,
+  ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent, ChatStartRequest,
+  ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode,
+  FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange,
+  ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
+  TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -451,6 +452,20 @@ fn provider_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       parts: false,
       answers: vec![(200, json_answer::<Page<ChatContact>>(generator))],
       codes: codes(true, &[ErrorCode::UnsupportedCapability, ErrorCode::NotReady, ErrorCode::Failed]),
+    },
+    Route {
+      method: "get",
+      path: "/attached-person",
+      id: "getAttachedPerson",
+      tag: "contacts",
+      summary: "The person number of the account the messenger account `messengerMode` names attaches as, in the \
+        provider's `people` space, for the account `accountId` names: the sender its own lines carry, or null \
+        where the provider cannot tell; refused `platform` where the provider attaches no person's account.",
+      parameters: query::<AttachedQuery>(generator),
+      body: None,
+      parts: false,
+      answers: vec![(200, json_answer::<ChatAttached>(generator))],
+      codes: codes(true, &[ErrorCode::Platform, ErrorCode::NotReady, ErrorCode::Failed]),
     },
     Route {
       method: "get",

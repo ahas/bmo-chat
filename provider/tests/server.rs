@@ -797,6 +797,16 @@ async fn a_call_handing_a_persons_messenger_account_is_refused_where_the_provide
   assert_eq!(call(&router, "POST", "/rooms", Some(start)).await, (422, refused.clone()));
   assert_eq!(
     call(&router, "GET", "/contacts?accountId=77&messengerMode=own&messengerHandle=someone", None).await,
+    (422, refused.clone())
+  );
+  assert_eq!(
+    call(
+      &router,
+      "GET",
+      "/attached-person?accountId=77&messengerMode=node&messengerNode=node-a",
+      None
+    )
+    .await,
     (422, refused)
   );
   assert_eq!(desk.asked(), Vec::<String>::new());
@@ -816,6 +826,19 @@ async fn a_provider_that_attaches_people_is_handed_the_messenger_account_and_a_w
   let (status, answer) = call(&router, "POST", "/rooms", Some(start)).await;
   assert_eq!(status, 201, "{answer}");
   let (status, answer) = call(&router, "GET", "/contacts?messengerNode=node-a", None).await;
+  assert_eq!((status, &answer["code"]), (400, &json!("bad-request")), "{answer}");
+  // A provider that supplies no answer of its own cannot tell whose account it attached as.
+  assert_eq!(
+    call(
+      &router,
+      "GET",
+      "/attached-person?accountId=77&messengerMode=node&messengerNode=node-a",
+      None
+    )
+    .await,
+    (200, json!({ "personId": null }))
+  );
+  let (status, answer) = call(&router, "GET", "/attached-person?messengerNode=node-a", None).await;
   assert_eq!((status, &answer["code"]), (400, &json!("bad-request")), "{answer}");
   assert_eq!(
     desk.asked(),

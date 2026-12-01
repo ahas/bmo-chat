@@ -150,6 +150,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/rooms` | 200, a page of the rooms the provider's account is in |
 | `POST` | `/rooms` | 201, the room a conversation started came to |
 | `GET` | `/contacts` | 200, a page of the contacts of the provider's account |
+| `GET` | `/attached-person` | 200, the person number of the account a person's messenger account attaches as |
 | `GET` | `/rooms/{roomId}` | 200, what the provider knows of a room |
 | `GET` | `/rooms/{roomId}/members` | 200, the members of a room |
 | `GET` | `/owner` | 200, the room to reach the account's owner in |
@@ -265,6 +266,16 @@ after `after`, and at most `limit` of them, each:
 `more` says whether contacts stand past the last one, and the next page is asked with its `id` as `after`. A
 provider that does not declare `contactList` is refused `unsupported-capability` by the base before the provider
 is asked.
+
+### `GET /attached-person`
+
+The person number of the account a call handing a person's messenger account attaches as (`contract.md`, "The
+account a call is for"). The query names the messenger account as a listing of contacts does, `messengerMode`
+(`own` or `node`, required) with `messengerHandle` or `messengerNode`, and optionally `accountId`, the account the
+call is for. The answer is 200 with `personId`, a number of the provider's `people` space: the sender number the
+attached account's own lines carry, or null where the provider cannot tell. A query with no `messengerMode` is a bad
+request, and a provider that attaches no person's account is refused `platform` by the base before the provider is
+asked. A receiving side reads a provider that serves no such route, answered `no-route`, as answering null.
 
 ### `GET /rooms/{roomId}`
 
