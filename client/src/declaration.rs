@@ -37,6 +37,9 @@ pub struct ChatDeclaration {
   /// the provider reads one through the node at all.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub node_probe: Option<ChatNodeProbe>,
+  /// What a person's own account signs in with on this provider, where it signs one in itself.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub sign_in: Option<ChatSignIn>,
 }
 
 /// The commands a person's node is asked with whether it holds what the provider reads a person's account through
@@ -57,5 +60,14 @@ pub struct ChatNodeProbe {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ChatRegistration {
   pub url: String,
+  pub fields: Vec<String>,
+}
+
+/// What a person's own account signs in with on a provider that signs it in itself: the values asked of the person,
+/// each a field of one secret in their own secret space under `secret`, one `field=value` line a field, which the
+/// provider reads as it acts for them and nothing else does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ChatSignIn {
+  pub secret: String,
   pub fields: Vec<String>,
 }

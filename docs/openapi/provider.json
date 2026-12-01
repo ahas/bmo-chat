@@ -464,6 +464,17 @@
               "null"
             ]
           },
+          "sign_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatSignIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a person's own account signs in with on this provider, where it signs one in itself."
+          },
           "speakers": {
             "description": "Whether a send may name a speaker other than the one the room is answered by.",
             "type": "boolean"
@@ -1293,6 +1304,25 @@
         "required": [
           "messageId",
           "missed"
+        ],
+        "type": "object"
+      },
+      "ChatSignIn": {
+        "description": "What a person's own account signs in with on a provider that signs it in itself: the values asked of the person,\neach a field of one secret in their own secret space under `secret`, one `field=value` line a field, which the\nprovider reads as it acts for them and nothing else does.",
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "fields"
         ],
         "type": "object"
       },

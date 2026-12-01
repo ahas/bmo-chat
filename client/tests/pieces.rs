@@ -293,6 +293,7 @@ fn declaration() {
     speakers: true,
     registration: None,
     node_probe: None,
+    sign_in: None,
   };
   crosses(
     &declaration,

@@ -192,6 +192,7 @@ A provider declares itself and the base holds no record of it anywhere else:
 | `speakers` | whether a send may name a speaker other than the one the room is answered by |
 | `registration` | the app registration a person's own account needs before it reads on the provider, where it needs one: `url`, where it is made, and `fields`, the values it gives, which the person keeps among their secrets; left out where it needs none |
 | `nodeProbe` | how a person's node is asked whether it holds what the provider reads a person's account through there, where it reads one through a node: `powershell` and `linux`, a command for each shell a node takes one in, each exiting 0 where the node holds it and 1 where it does not, any other end telling nothing, and `missing`, what the person installs or signs into where it does not; left out where the provider reads no account through a node |
+| `signIn` | what a person's own account signs in with on the provider, where the provider signs it in itself: `secret`, the name of one secret in the person's own secret space, and `fields`, the values asked of the person, each kept as one `field=value` line of that secret, which the provider reads as it acts for the person; left out where it signs no account in itself |
 
 ### Health
 

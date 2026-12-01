@@ -396,6 +396,7 @@ macro_rules! fixtures {
             speakers: true,
             registration: None,
             node_probe: None,
+            sign_in: None,
           },
           ChatDeclaration {
             key: "unset".into(),
@@ -419,6 +420,7 @@ macro_rules! fixtures {
             speakers: false,
             registration: None,
             node_probe: None,
+            sign_in: None,
           },
         ]
       }

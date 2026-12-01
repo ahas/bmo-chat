@@ -219,6 +219,12 @@ pub trait ChatProvider: Send + Sync {
     None
   }
 
+  /// What a person's own account signs in with on this provider; none by default, for a provider that signs no
+  /// account in itself.
+  fn sign_in(&self) -> Option<crate::ChatSignIn> {
+    None
+  }
+
   /// The app registration a person's own account needs before it reads on this provider; none by default.
   fn registration(&self) -> Option<crate::ChatRegistration> {
     None
@@ -238,6 +244,7 @@ pub trait ChatProvider: Send + Sync {
       speakers: self.speakers(),
       registration: self.registration(),
       node_probe: self.node_probe(),
+      sign_in: self.sign_in(),
     }
   }
 }

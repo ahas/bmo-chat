@@ -197,6 +197,7 @@ fn declaration() -> (ChatDeclaration, Value) {
     speakers: false,
     registration: None,
     node_probe: None,
+    sign_in: None,
   };
   let wire = json!({
     "key": "platform", "label": "Platform", "configured": null,

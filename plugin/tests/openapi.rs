@@ -412,6 +412,7 @@ fn declaration() -> ChatDeclaration {
     speakers: true,
     registration: None,
     node_probe: None,
+    sign_in: None,
   }
 }
 
