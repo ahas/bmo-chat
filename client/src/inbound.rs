@@ -25,8 +25,8 @@ use crate::message::{GatheredPatch, HandedMessage, MessageFile};
 use crate::parts::arrived;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
-  ReceiverRoom, RoomQuery, RoomsQuery,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange,
+  ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
 };
 
 /// What the receiving side does with what a provider hands over, and how it answers what a provider asks.
@@ -97,6 +97,14 @@ pub trait ChatReceiver: Send + Sync {
   /// more than its caller's limit, to tell whether more stand past the page it answers.
   async fn rooms(&self, query: RoomsQuery) -> Result<Vec<ReceiverRoom>, WireError>;
 
+  /// The person messenger accounts the provider `via` is asked to read, in ascending order of account number,
+  /// only those after `after`, at most `limit`; the router asks for one more than its caller's limit, to tell
+  /// whether more stand past the page it answers. The default asks for none, for a receiving side that reads
+  /// every room through one account.
+  async fn accounts(&self, _query: AccountsQuery) -> Result<Vec<ReceiverAccount>, WireError> {
+    Ok(Vec::new())
+  }
+
   /// Whether the provider `via` is asked to read the person's account, and what of it: null where the
   /// receiving side asks for nothing of that account, which it does where the person set no account on that
   /// service. The default asks for nothing, for a receiving side that reads every room through one account.
@@ -121,6 +129,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
   Router::new()
     .route("/rooms", get(rooms))
     .route("/rooms/{room_id}", get(room))
+    .route("/accounts", get(accounts))
     .route("/accounts/{account_id}", get(account))
     .route("/rooms/{room_id}/messages/{message_id}", put(hand_over).patch(gathered))
     .route("/avatar-changes", post(avatars_changed))
@@ -242,6 +251,26 @@ async fn room(
     Answer(WireError::new(ErrorCode::NotFound, format!("Nothing is held of room {room_id}.")))
   })?;
   Ok(Json(room))
+}
+
+async fn accounts(
+  State(served): State<Served>,
+  asked: Result<Query<AccountsQuery>, QueryRejection>,
+) -> Answered<Page<ReceiverAccount>> {
+  let asked = query(asked)?;
+  let limit = asked.limit;
+  let mut items = served
+    .receiver
+    .accounts(AccountsQuery {
+      limit: limit.map(|limit| limit.saturating_add(1)),
+      ..asked
+    })
+    .await?;
+  let more = limit.is_some_and(|limit| items.len() > limit as usize);
+  if let Some(limit) = limit {
+    items.truncate(limit as usize);
+  }
+  Ok(Json(Page { items, more }))
 }
 
 async fn account(

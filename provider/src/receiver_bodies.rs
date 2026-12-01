@@ -50,6 +50,17 @@ pub struct HandoverQuery {
   pub account_id: Option<i64>,
 }
 
+/// The query of `GET /accounts`: the provider asking, and only the accounts after the account `after`, at most
+/// `limit`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountsQuery {
+  pub via: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub after: Option<i64>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub limit: Option<u32>,
+}
+
 /// The query of `GET /accounts/{accountId}`: the provider asking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountQuery {

@@ -473,11 +473,17 @@ macro_rules! fixtures {
           AccountRoomsQuery::default(),
           AccountRoomsQuery {
             after: Some(-100),
-            limit: None,
+            ..AccountRoomsQuery::default()
           },
           AccountRoomsQuery {
-            after: None,
             limit: Some(1),
+            ..AccountRoomsQuery::default()
+          },
+          AccountRoomsQuery {
+            account_id: Some(77),
+            messenger_mode: Some(ChatAccountWay::Node),
+            messenger_node: Some("node-a".into()),
+            ..AccountRoomsQuery::default()
           },
         ]
       }
@@ -495,6 +501,10 @@ macro_rules! fixtures {
           Page {
             items: provider_rooms()[..1].to_vec(),
             more: true,
+          },
+          Page {
+            items: provider_rooms(),
+            more: false,
           },
         ]
       }
@@ -960,6 +970,35 @@ macro_rules! fixtures {
         }]
       }
 
+      /// The queries for the accounts to read, and below, the page answering each in the same order.
+      pub fn accounts_queries() -> Vec<AccountsQuery> {
+        vec![
+          AccountsQuery {
+            via: "stand-in".into(),
+            after: None,
+            limit: None,
+          },
+          AccountsQuery {
+            via: "stand-in".into(),
+            after: Some(77),
+            limit: Some(1),
+          },
+        ]
+      }
+
+      pub fn account_pages() -> Vec<Page<ReceiverAccount>> {
+        vec![
+          Page {
+            items: receiver_accounts(),
+            more: false,
+          },
+          Page {
+            items: receiver_accounts()[1..].to_vec(),
+            more: false,
+          },
+        ]
+      }
+
       /// The person accounts whose rooms the stand-in receiving side asks to be read.
       pub fn receiver_accounts() -> Vec<ReceiverAccount> {
         vec![
@@ -1118,6 +1157,8 @@ fn every_receiving_side_body_and_the_error_shape_cross_both_ways() {
   crosses("rooms query", on_provider::rooms_queries(), on_client::rooms_queries());
   crosses("rooms page", on_provider::room_pages(), on_client::room_pages());
   crosses("account query", on_provider::account_queries(), on_client::account_queries());
+  crosses("accounts query", on_provider::accounts_queries(), on_client::accounts_queries());
+  crosses("accounts page", on_provider::account_pages(), on_client::account_pages());
   crosses(
     "receiving-side account",
     on_provider::receiver_accounts(),
@@ -1873,6 +1914,7 @@ enum Took {
   PresenceChanged(bmo_chat_client::PresenceChange),
   Room(i64, bmo_chat_client::RoomQuery),
   Rooms(bmo_chat_client::RoomsQuery),
+  Accounts(bmo_chat_client::AccountsQuery),
   Account(i64, bmo_chat_client::AccountQuery),
 }
 
@@ -1995,6 +2037,21 @@ impl bmo_chat_client::ChatReceiver for Taker {
     Ok(rooms)
   }
 
+  async fn accounts(
+    &self,
+    query: bmo_chat_client::AccountsQuery,
+  ) -> Result<Vec<bmo_chat_client::ReceiverAccount>, bmo_chat_client::WireError> {
+    self.take(Took::Accounts(query.clone()))?;
+    let mut accounts: Vec<_> = on_client::receiver_accounts()
+      .into_iter()
+      .filter(|account| query.after.is_none_or(|after| account.account_id > after))
+      .collect();
+    if let Some(limit) = query.limit {
+      accounts.truncate(limit as usize);
+    }
+    Ok(accounts)
+  }
+
   async fn account(
     &self,
     account_id: i64,
@@ -2095,6 +2152,9 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
     },
     "a hand-over naming the account it was read through is answered as any other"
   );
+  for (query, page) in on_provider::accounts_queries().into_iter().zip(on_provider::account_pages()) {
+    assert_eq!(link.accounts(query).await.unwrap(), page);
+  }
   for query in on_provider::account_queries() {
     let asked = link.account(77, query.clone()).await.unwrap();
 
@@ -2142,6 +2202,15 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
     Some(77),
     Box::new(on_client::handed_messages().swap_remove(1)),
   ));
+  expected.extend(
+    on_client::accounts_queries()
+      .into_iter()
+      .map(|query| bmo_chat_client::AccountsQuery {
+        limit: query.limit.map(|limit| limit + 1),
+        ..query
+      })
+      .map(Took::Accounts),
+  );
   expected.extend(
     on_client::account_queries()
       .into_iter()

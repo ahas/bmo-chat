@@ -221,7 +221,9 @@ fails while sending answers 500 `failed`.
 ### `GET /rooms`
 
 The rooms the provider's account is in (`contract.md`, "The rooms of the account"). The query takes `after` (a
-room number) and `limit`, each optional. The answer is a page whose `items` are rooms in ascending order of
+room number) and `limit`, each optional, and `accountId` with the person's messenger account the listing goes
+through, `messengerMode` with `messengerHandle` or `messengerNode`, as `GET /contacts` takes them: the rooms are
+then that account's. The answer is a page whose `items` are rooms in ascending order of
 `id`, only those after `after`, each as `GET /rooms/{roomId}` answers it, and at most `limit` of them; `more`
 says whether rooms stand past the last one, and the next page is asked with its `id` as `after`. A provider
 that does not declare `roomList` is refused `unsupported-capability` by the base before the provider is asked.
@@ -363,6 +365,7 @@ its type as `Content-Type`. Where none is kept, or the provider does not declare
 |---|---|---|
 | `GET` | `/rooms` | 200, a page of the provider's rooms whose past it may read back |
 | `GET` | `/rooms/{roomId}` | 200, one room as the receiving side holds it |
+| `GET` | `/accounts` | 200, a page of the person messenger accounts the provider is asked to read |
 | `GET` | `/accounts/{accountId}` | 200, one person messenger account it is asked to read, with its rooms; 404 where it asks for nothing of it |
 | `PUT` | `/rooms/{roomId}/messages/{messageId}` | 201 or 200, the message handed over, as held |
 | `PATCH` | `/rooms/{roomId}/messages/{messageId}` | 200, the message with the files its gathering promised |
@@ -400,6 +403,19 @@ key of the provider asking, required. The answer:
 A room the receiving side holds nothing of is answered 404 `not-found`, which a provider reads as a room not
 listened to and not asked to be read.
 
+### `GET /accounts`
+
+The person messenger accounts the receiving side asks the asking provider to read (`contract.md`, "The account
+a call is for"). The query takes `via`, the key of the provider asking, required, and `after` (an account
+number) and `limit`, each optional. The answer is a page whose `items` are accounts in ascending order of
+`accountId`, only those after `after`, each as `GET /accounts/{accountId}` answers it, and at most `limit` of
+them; `more` says whether accounts stand past the last one. A receiving side that serves no such route is read
+as asking for none.
+
+A provider reads every account the pages list and no other, asking the list again as often as it would learn
+a change: a person who sets an account, takes it off or chooses another node is read so from the next list. The
+list holds no account of another provider: each provider is told only of the accounts people set on it.
+
 ### `GET /accounts/{accountId}`
 
 Whether the receiving side asks the asking provider to read one person's messenger account, and what of it. The
@@ -411,17 +427,15 @@ through that account; the query takes `via`, the key of the provider asking, req
 | `accountId` | number: the person's account, as the receiving side knows it, and the number a hand-over read through that account names |
 | `mode` | string: `own` or `node`, the way the person set their account on the asking provider |
 | `handle` | string or null: where `mode` is `own`, the account as the platform shows it |
-| `node` | string or null: where `mode` is `node`, the person's node the account is signed in on |
-| `rooms` | list of `GET /rooms/{roomId}`'s answers: the rooms of that account the receiving side holds and asks to be read through it, in ascending order of room number |
+| `node` | string or null: where `mode` is `node`, the one node the account is read on, the one the person chose |
+| `rooms` | list of `GET /rooms/{roomId}`'s answers, each for that account: the rooms of it the receiving side holds, `read` true where it asks the people's words of the room read through it, in ascending order of room number |
 
 A provider reads a person's chats for no account but one it is asked to read, and hands what it reads through
-such an account under its `accountId`. The `rooms` are what it reads of that account's rooms the receiving side
-holds; of the rooms it holds nothing of, being asked of the account at all is the asking for the one-to-one
-chats of that account alone, and no other room of it is read until the receiving side holds it and lists it. A
-person who set no account on the provider, and anyone the receiving side asks nothing of, are answered 404
-`not-found`, which the link reads as null; a receiving side that serves no such route is read the same way, so a
-provider reads no person's chats and goes on reading its own account as before. The receiving side keeps no list
-of accounts to hand out: the provider asks of the accounts it can reach, which are its own to hold.
+such an account under its `accountId`: the account's one-to-ones whole, and in every other room the account's
+own words, the people's words only where `rooms` lists the room with `read` true. A person who set no account on
+the provider, and anyone the receiving side asks nothing of, are answered 404 `not-found`, which the link reads
+as null; a receiving side that serves no such route is read the same way, so a provider reads no person's chats
+and goes on reading its own account as before.
 
 ### `PUT /rooms/{roomId}/messages/{messageId}`
 

@@ -20,8 +20,8 @@ use crate::modes::{ChatModeStanding, ChatReadMode, ChatVoice};
 use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount, ReceiverRoom,
-  RoomQuery, RoomsQuery,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount,
+  ReceiverRoom, RoomQuery, RoomsQuery,
 };
 use crate::refusal::ChatRefusal;
 use crate::send::{ChatSendRequest, ChatSendResult};
@@ -91,6 +91,17 @@ pub trait ChatReceiver: Send + Sync {
 
   /// A page of the provider's rooms whose past it may read back, in ascending order of room number.
   async fn rooms(&self, query: RoomsQuery) -> Result<Page<ReceiverRoom>, ChatFailure>;
+
+  /// A page of the person messenger accounts the receiving side asks this provider to read, in ascending order of
+  /// account number (`contract.md`, "The account a call is for"). The default asks for none, so a caller that
+  /// reads no person's account reads its own alone; the link reads a receiving side serving no such route as
+  /// asking for none.
+  async fn accounts(&self, _query: AccountsQuery) -> Result<Page<ReceiverAccount>, ChatFailure> {
+    Ok(Page {
+      items: Vec::new(),
+      more: false,
+    })
+  }
 
   /// Whether this provider is asked to read one person's messenger account, and what of it: null where the
   /// receiving side asks for nothing of it. The default asks for nothing, so a caller that reads no person's
@@ -172,6 +183,18 @@ pub trait ChatProvider: Send + Sync {
   /// list and asks only a provider that declares `roomList`; one that supplies no list of its own lists none.
   async fn account_rooms(&self) -> Result<Vec<ProviderRoom>, ChatFailure> {
     Ok(Vec::new())
+  }
+
+  /// Every room of the account named, read through the person's messenger account the call hands, where it hands
+  /// one, or of the provider's own where it names none (`contract.md`, "The rooms of the account"). The base asks
+  /// it only of a provider that attaches people's accounts where one is handed; by default the listing is the
+  /// provider's own account's.
+  async fn account_rooms_through(
+    &self,
+    _account_id: Option<i64>,
+    _messenger: Option<&ChatMessengerAccount>,
+  ) -> Result<Vec<ProviderRoom>, ChatFailure> {
+    self.account_rooms().await
   }
 
   /// Every contact of the account named, or of the provider's own where none is (`contract.md`, "The account a

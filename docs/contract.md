@@ -234,7 +234,7 @@ room is a user is the receiving side's question, not the provider's.
 ### The account a call is for
 
 A provider may speak through more than one account on its platform, one for each person it answers for. A
-send, a start and a listing of contacts may therefore name `accountId`: the account the call is for, as the
+send, a start, a listing of rooms and a listing of contacts may therefore name `accountId`: the account the call is for, as the
 number the caller knows that account by. The base never reads it and keeps no list of accounts; which of its
 platform's accounts a number stands for, and how it learns that, is the provider's own.
 
@@ -242,7 +242,7 @@ platform's accounts a number stands for, and how it learns that, is the provider
 - A provider that holds its own account alone takes every call as for that account, whichever it names.
 - A provider that holds an account for each person acts in the account named and never in another. Where it
   cannot act for that account, a send or a start is refused `platform` with its own reason, and a listing of
-  contacts fails rather than answer another account's.
+  rooms or of contacts fails rather than answer another account's.
 
 A call that acts in a person's own account may also carry `messengerAccount`, the person's messenger account on
 the provider as they set it: `mode` `own`, their own sign-in, with `handle` naming it where the platform shows
@@ -252,9 +252,9 @@ hands it only where the person set one, so a call for a person who set none is t
 - A provider that attaches a person's own account says so (`attaches_people`). It acts through the messenger
   account handed and never through another way of the same person: the account signed in on the node named, or
   the person's own sign-in. Where it cannot, a send or a start is refused `platform` with its own reason, and a
-  listing of contacts fails.
+  listing of rooms or of contacts fails.
 - A provider that attaches no person's account acts in its own account alone. A send, a start or a listing of
-  contacts that carries `messengerAccount` is refused `platform` by the base without the provider being asked,
+  rooms or of contacts that carries `messengerAccount` is refused `platform` by the base without the provider being asked,
   saying that the provider attaches no person's own account, so no call meant for a person's own account goes
   out in another.
 
@@ -272,21 +272,30 @@ speaks through them:
 - A message a provider hands over from a person's messenger account names that `accountId` in the hand-over's
   query, so the receiving side keeps the line, and the room it stands in, as that person's. Left out, the
   provider read the room through its own account, as it always did.
-- A provider asks whether it is to read one person's account, and what of it, with
-  `GET /accounts/{accountId}` (`protocol.md`), for each account it can reach. Being asked of an account is the
-  asking for its own one-to-one chats; a room the receiving side holds is read through that account only where
-  the answer lists it. What the provider's own account reads is untouched: the rooms of `GET /rooms` and the
-  `read` of a room asked through `GET /rooms/{roomId}`.
+- The receiving side tells a provider whose accounts it is to read. `GET /accounts` (`protocol.md`) pages every
+  account it asks the asking provider to read, and `GET /accounts/{accountId}` answers one of them; each names the
+  way the person set it, which for `node` is the one node the person chose to read it on, and the rooms of it the
+  receiving side holds. A provider reads every account listed, each through the way and on the node it names
+  and on no other, reads none that is not listed, and stops reading one once it is listed no more or names
+  another node. There is one such road for every person whose account is read, whoever they are: no account is
+  read another way because of whose it is.
+- Being asked of an account is the asking for its chats: its one-to-ones whole, and in every other room the
+  account's own words, the people's words of a room being read through it only where the answer lists the room
+  with `read` true. Where the provider's own account reads a room as well, the people's words there are the
+  provider's own account's to hand over, never handed over twice.
+- What the provider's own account reads is untouched: the rooms of `GET /rooms` and the `read` of a room asked
+  through `GET /rooms/{roomId}`.
 
-The base carries the number and reads nothing of it: which accounts a provider may read, what each one is asked
-to read, and what becomes of a line read through it are the receiving side's, as which account a number stands
-for is the provider's.
+The base carries the number and reads nothing of it: which accounts a provider is to read, what each one is
+asked to read, and what becomes of a line read through it are the receiving side's, as which account a number
+stands for, and how a node reads it, are the provider's.
 
 ### The rooms of the account
 
 A provider that declares `roomList` lists the rooms its account is in, each as the `ProviderRoom` it answers
-for that room on its own, so a person can choose among them. Which of its accounts it lists, and how it learns
-their rooms, is the provider's own. The base pages the list in ascending order of room number and asks only a
+for that room on its own, so a person can choose among them. A listing may name the account it is for, and the
+person's messenger account it goes through, as a listing of contacts does (see "The account a call is for"):
+then the rooms are that account's. How it learns their rooms is the provider's own. The base pages the list in ascending order of room number and asks only a
 provider that declares `roomList`; one that does not is refused `unsupported-capability` without being asked.
 
 A listed room is the provider's account's alone, and says nothing of the receiving side: no `ProviderRoom`
@@ -517,7 +526,8 @@ hands the bytes over:
 | presence changed | whether people are reachable now, as a `PresenceChange` (see "Typing and presence") |
 | room | one room as the receiving side holds it, a `ReceiverRoom`: whether it listens to the room, whether it asked for the room to be read, and the oldest message it holds of it; none where it holds nothing of the room |
 | rooms | a page of the provider's rooms whose past it may read back, each a `ReceiverRoom` |
-| account | whether it asks this provider to read one person's messenger account, as a `ReceiverAccount`: the account's number, the way the person set it (`own` with a `handle`, or `node` naming the person's node), and the rooms of it it asks to read; null where it asks for nothing of that account |
+| accounts | a page of the person messenger accounts it asks this provider to read, each a `ReceiverAccount`, in ascending order of account number |
+| account | whether it asks this provider to read one person's messenger account, as a `ReceiverAccount`: the account's number, the way the person set it (`own` with a `handle`, or `node` naming the node chosen to read it), and the rooms of it it holds, each with whether it asks the people's words read; null where it asks for nothing of that account |
 
 The receiving side keeps what it is handed whatever its origin. A provider never hands a message over as
 already kept.

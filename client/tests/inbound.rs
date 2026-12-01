@@ -11,9 +11,10 @@ use axum::http::Request;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
-  AccountQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode, GatheredPatch,
-  HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, RETRY_AFTER_SECONDS,
-  ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery, WireError, receiver_router,
+  AccountQuery, AccountsQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode,
+  GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin,
+  RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery,
+  WireError, receiver_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -31,6 +32,7 @@ enum Taken {
   Deleted(bmo_chat_client::Deletion),
   Room(i64, RoomQuery),
   Rooms(RoomsQuery),
+  Accounts(AccountsQuery),
   Account(i64, AccountQuery),
 }
 
@@ -178,6 +180,18 @@ impl ChatReceiver for Desk {
     self.take(Taken::Room(room_id, query))?;
     Ok(Desk::rooms().into_iter().find(|room| room.id == room_id))
   }
+  async fn accounts(&self, query: AccountsQuery) -> Result<Vec<ReceiverAccount>, WireError> {
+    self.take(Taken::Accounts(query.clone()))?;
+    let mut accounts: Vec<ReceiverAccount> = Desk::accounts()
+      .into_iter()
+      .filter(|account| query.after.is_none_or(|after| account.account_id > after))
+      .collect();
+    if let Some(limit) = query.limit {
+      accounts.truncate(limit as usize);
+    }
+    Ok(accounts)
+  }
+
   async fn account(
     &self,
     account_id: i64,
@@ -617,4 +631,30 @@ async fn an_account_the_receiving_side_asks_to_be_read_is_answered_with_its_room
     )
   };
   assert_eq!(desk.taken(), [asked(77), asked(79)]);
+}
+
+#[tokio::test]
+async fn the_accounts_to_read_are_paged_by_asking_the_receiving_side_for_one_more_than_the_limit() {
+  let desk = Arc::new(Desk::default());
+  let router = router(&desk);
+  let ids = |answer: &Value| -> Vec<i64> {
+    answer["items"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|account| account["accountId"].as_i64().unwrap())
+      .collect()
+  };
+  let (status, page) = call(&router, "GET", "/accounts?via=stand-in&limit=1", None).await;
+  assert_eq!((status, ids(&page), page["more"].clone()), (200, vec![77], json!(true)));
+  let (status, page) = call(&router, "GET", "/accounts?via=stand-in&after=77", None).await;
+  assert_eq!((status, ids(&page), page["more"].clone()), (200, vec![78], json!(false)));
+  let asked = |after, limit| {
+    Taken::Accounts(AccountsQuery {
+      via: "stand-in".into(),
+      after,
+      limit,
+    })
+  };
+  assert_eq!(desk.taken(), [asked(None, Some(2)), asked(Some(77), None)]);
 }

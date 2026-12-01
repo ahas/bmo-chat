@@ -163,7 +163,8 @@ async fn send(
   }
 }
 
-/// The rooms of the provider's account as one page; refused where the provider does not declare `roomList`.
+/// The rooms of the account the query names, or of the provider's own, as one page; refused where the provider
+/// does not declare `roomList`.
 async fn account_rooms(
   State(served): State<Served>,
   asked: Result<Query<AccountRoomsQuery>, QueryRejection>,
@@ -173,7 +174,14 @@ async fn account_rooms(
   if let Some(refusal) = provider.undeclared(ChatCapability::RoomList) {
     return Err(refusal.into());
   }
-  Ok(Json(asked.page(provider.account_rooms().await?)))
+  let messenger = asked.messenger_account().map_err(|why| {
+    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
+  })?;
+  if let Some(refusal) = provider.unattached(messenger.as_ref()) {
+    return Err(refusal.into());
+  }
+  let rooms = provider.account_rooms_through(asked.account_id, messenger.as_ref()).await?;
+  Ok(Json(asked.page(rooms)))
 }
 
 /// A conversation started, answered 201 with its room; a start of no sound shape is a bad request, and no

@@ -219,6 +219,16 @@ impl ChatProvider for Desk {
   fn attaches_people(&self) -> bool {
     self.attaches.load(Ordering::SeqCst)
   }
+  async fn account_rooms_through(
+    &self,
+    account_id: Option<i64>,
+    messenger: Option<&ChatMessengerAccount>,
+  ) -> Result<Vec<ProviderRoom>, ChatFailure> {
+    if let Some(messenger) = messenger {
+      self.ask(format!("rooms of {account_id:?} through {messenger:?}"))?;
+    }
+    self.account_rooms().await
+  }
   async fn contacts_through(
     &self,
     account_id: Option<i64>,
@@ -783,7 +793,12 @@ async fn the_contacts_of_the_account_are_refused_where_undeclared_and_paged_by_n
 
 #[tokio::test]
 async fn a_call_handing_a_persons_messenger_account_is_refused_where_the_provider_attaches_none() {
-  let desk = Desk::new(&[ChatCapability::Text, ChatCapability::ContactList, ChatCapability::StartChat]);
+  let desk = Desk::new(&[
+    ChatCapability::Text,
+    ChatCapability::ContactList,
+    ChatCapability::StartChat,
+    ChatCapability::RoomList,
+  ]);
   let router = router(&desk);
   let through = json!({ "mode": "node", "node": "node-a" });
   let send = json!({ "kind": "text", "roomId": ROOM, "fields": { "text": "hi" }, "accountId": 77,
@@ -797,6 +812,10 @@ async fn a_call_handing_a_persons_messenger_account_is_refused_where_the_provide
   assert_eq!(call(&router, "POST", "/rooms", Some(start)).await, (422, refused.clone()));
   assert_eq!(
     call(&router, "GET", "/contacts?accountId=77&messengerMode=own&messengerHandle=someone", None).await,
+    (422, refused.clone())
+  );
+  assert_eq!(
+    call(&router, "GET", "/rooms?accountId=77&messengerMode=node&messengerNode=node-a", None).await,
     (422, refused.clone())
   );
   assert_eq!(
@@ -815,9 +834,14 @@ async fn a_call_handing_a_persons_messenger_account_is_refused_where_the_provide
 #[tokio::test]
 async fn a_provider_that_attaches_people_is_handed_the_messenger_account_and_a_wayless_one_is_a_bad_request()
  {
-  let desk = Desk::new(&[ChatCapability::ContactList, ChatCapability::StartChat]);
+  let desk = Desk::new(&[ChatCapability::ContactList, ChatCapability::StartChat, ChatCapability::RoomList]);
   desk.attaching();
   let router = router(&desk);
+  let (status, answer) =
+    call(&router, "GET", "/rooms?accountId=77&messengerMode=node&messengerNode=node-a", None).await;
+  assert_eq!(status, 200, "{answer}");
+  let (status, answer) = call(&router, "GET", "/rooms?messengerNode=node-a", None).await;
+  assert_eq!((status, &answer["code"]), (400, &json!("bad-request")), "{answer}");
   let (status, answer) =
     call(&router, "GET", "/contacts?accountId=77&messengerMode=node&messengerNode=node-a", None).await;
   assert_eq!(status, 200, "{answer}");
@@ -843,6 +867,9 @@ async fn a_provider_that_attaches_people_is_handed_the_messenger_account_and_a_w
   assert_eq!(
     desk.asked(),
     vec![
+      "rooms of Some(77) through ChatMessengerAccount { mode: Node, handle: None, node: Some(\"node-a\") }"
+        .to_owned(),
+      "rooms".to_owned(),
       "through ChatMessengerAccount { mode: Node, handle: None, node: Some(\"node-a\") }".to_owned(),
       "contacts for Some(77)".to_owned(),
       "start OneToOne { contact_id: 5 } for Some(77)".to_owned(),

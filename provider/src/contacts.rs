@@ -174,17 +174,27 @@ impl ContactsQuery {
   /// The person's messenger account the query carries; a handle or a node named with no way is no account, and
   /// answers why.
   pub fn messenger_account(&self) -> Result<Option<ChatMessengerAccount>, String> {
-    match self.messenger_mode {
-      Some(mode) => Ok(Some(ChatMessengerAccount {
-        mode,
-        handle: self.messenger_handle.clone(),
-        node: self.messenger_node.clone(),
-      })),
-      None if self.messenger_handle.is_some() || self.messenger_node.is_some() => {
-        Err("a messenger account's handle or node is named with no messengerMode".to_owned())
-      }
-      None => Ok(None),
+    laid_flat(self.messenger_mode, &self.messenger_handle, &self.messenger_node)
+  }
+}
+
+/// The person's messenger account a query lays flat as its `messengerMode`, `messengerHandle` and
+/// `messengerNode`; a handle or a node named with no way is no account, and answers why.
+pub(crate) fn laid_flat(
+  mode: Option<ChatAccountWay>,
+  handle: &Option<String>,
+  node: &Option<String>,
+) -> Result<Option<ChatMessengerAccount>, String> {
+  match mode {
+    Some(mode) => Ok(Some(ChatMessengerAccount {
+      mode,
+      handle: handle.clone(),
+      node: node.clone(),
+    })),
+    None if handle.is_some() || node.is_some() => {
+      Err("a messenger account's handle or node is named with no messengerMode".to_owned())
     }
+    None => Ok(None),
   }
 }
 

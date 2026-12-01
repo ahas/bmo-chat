@@ -221,7 +221,7 @@ impl ChatReceiver for Takes {
 async fn every_receiving_side_route_of_the_document_is_served() {
   let router = receiver_router(Arc::new(Takes), TOKEN);
   let routes = routes(Side::Receiver);
-  assert_eq!(routes.len(), 10);
+  assert_eq!(routes.len(), 11);
   for (method, path) in routes {
     let path = path
       .replace("{roomId}", "-100")
@@ -635,7 +635,12 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
     rooms,
   };
   let asked = account(77, vec![room(-100, Some(5))]);
+  let accounts = Page {
+    items: vec![asked.clone(), account(78, vec![])],
+    more: false,
+  };
   bodies.valid("get", "/rooms", Answer(200), &page);
+  bodies.valid("get", "/accounts", Answer(200), &accounts);
   bodies.valid("get", "/accounts/{accountId}", Answer(200), &asked);
   bodies.valid("get", "/rooms/{roomId}", Answer(200), &room(-100, None));
   let full = HandedMessage {
@@ -801,6 +806,12 @@ fn a_body_not_of_its_route_shape_is_not_valid() {
   receiver.invalid("patch", message, Request, json!({ "gatherFailure": "Too large." }));
   receiver.invalid("get", "/rooms", Answer(200), json!({ "items": [{ "id": -100 }], "more": false }));
   receiver.invalid("get", "/accounts/{accountId}", Answer(200), json!({ "mode": "node" }));
+  receiver.invalid(
+    "get",
+    "/accounts",
+    Answer(200),
+    json!({ "items": [{ "mode": "node" }], "more": false }),
+  );
   receiver.invalid("post", "/avatar-changes", Request, json!({ "roomIds": [], "personIds": [] }));
 }
 
@@ -829,7 +840,14 @@ fn the_queries_and_keys_state_their_parameters() {
   );
   assert_eq!(
     names(&provider, "/rooms"),
-    [owned("after", "query", false), owned("limit", "query", false)]
+    [
+      owned("accountId", "query", false),
+      owned("after", "query", false),
+      owned("limit", "query", false),
+      owned("messengerHandle", "query", false),
+      owned("messengerMode", "query", false),
+      owned("messengerNode", "query", false)
+    ]
   );
   assert_eq!(
     names(&provider, "/contacts"),
@@ -876,6 +894,14 @@ fn the_queries_and_keys_state_their_parameters() {
   assert_eq!(
     names(&receiver, "/accounts/{accountId}"),
     [owned("accountId", "path", true), owned("via", "query", true)]
+  );
+  assert_eq!(
+    names(&receiver, "/accounts"),
+    [
+      owned("after", "query", false),
+      owned("limit", "query", false),
+      owned("via", "query", true)
+    ]
   );
   let handed = |method: &str| -> Vec<(String, String, bool)> {
     let mut names: Vec<_> = receiver["paths"]["/rooms/{roomId}/messages/{messageId}"][method]["parameters"]

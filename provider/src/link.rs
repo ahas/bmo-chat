@@ -21,8 +21,8 @@ use crate::parts::Outgoing;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
-  AccountQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange, ReceiverAccount,
-  ReceiverRoom, RoomQuery, RoomsQuery,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange,
+  ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
 };
 
 /// How a wait between two offers of a request is spent. The link counts the time it has waited by the
@@ -408,6 +408,25 @@ impl ChatReceiver for ChatReceiverLink {
     let call = Call::query(&query);
     let (_, page) = self.call(Method::GET, "rooms", call).await?;
     Ok(page)
+  }
+
+  async fn accounts(&self, query: AccountsQuery) -> Result<Page<ReceiverAccount>, ChatFailure> {
+    let call = Call::query(&query);
+    match self.call(Method::GET, "accounts", call).await {
+      Ok((_, page)) => Ok(page),
+      // A receiving side that serves no such route asks no account to be read.
+      Err(LinkFailure::Answered {
+        answer: Some(WireError {
+          code: ErrorCode::NoRoute,
+          ..
+        }),
+        ..
+      }) => Ok(Page {
+        items: Vec::new(),
+        more: false,
+      }),
+      Err(failure) => Err(failure.into()),
+    }
   }
 
   async fn account(

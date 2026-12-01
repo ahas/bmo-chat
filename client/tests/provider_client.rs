@@ -825,6 +825,7 @@ async fn the_rooms_of_the_account_come_as_a_page_and_their_refusal_with_its_code
   let query = AccountRoomsQuery {
     after: Some(-200),
     limit: Some(1),
+    ..AccountRoomsQuery::default()
   };
   let listed = client.account_rooms(&query).await.unwrap();
   let refused = client.account_rooms(&AccountRoomsQuery::default()).await.unwrap_err();

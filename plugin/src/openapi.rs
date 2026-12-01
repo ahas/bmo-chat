@@ -6,10 +6,10 @@
 use std::collections::BTreeMap;
 
 use bmo_chat_client::{
-  AccountQuery, AccountRoomsQuery, AttachedQuery, AvatarChange, AvatarsQuery, ChatAttached, ChatAvatar,
-  ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent, ChatStartRequest,
-  ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode,
-  FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange,
+  AccountQuery, AccountRoomsQuery, AccountsQuery, AttachedQuery, AvatarChange, AvatarsQuery, ChatAttached,
+  ChatAvatar, ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent,
+  ChatStartRequest, ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading,
+  ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange,
   ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
   TypingMark, WireError,
 };
@@ -404,9 +404,10 @@ fn provider_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       path: "/rooms",
       id: "listAccountRooms",
       tag: "rooms",
-      summary: "A page of the rooms the provider's account is in, in ascending order of room number and only \
-        those after `after`, at most `limit`, each as `GET /rooms/{roomId}` answers it; refused \
-        `unsupported-capability` where the provider does not declare `roomList`.",
+      summary: "A page of the rooms the account `accountId` names is in, read through the person's messenger \
+        account `messengerMode` names where one is handed, or of the provider's own account, in ascending order \
+        of room number and only those after `after`, at most `limit`, each as `GET /rooms/{roomId}` answers it; \
+        refused `unsupported-capability` where the provider does not declare `roomList`.",
       parameters: query::<AccountRoomsQuery>(generator),
       body: None,
       parts: false,
@@ -633,6 +634,20 @@ fn receiver_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       parts: false,
       answers: vec![(200, json_answer::<ReceiverRoom>(generator))],
       codes: codes(true, &[ErrorCode::NotFound, ErrorCode::NotReady, ErrorCode::Failed]),
+    },
+    Route {
+      method: "get",
+      path: "/accounts",
+      id: "listAccounts",
+      tag: "rooms",
+      summary: "A page of the person messenger accounts the receiving side asks the asking provider to read, each \
+        as `GET /accounts/{accountId}` answers it, in ascending order of account number and only those after \
+        `after`; an empty page where it asks for none.",
+      parameters: query::<AccountsQuery>(generator),
+      body: None,
+      parts: false,
+      answers: vec![(200, json_answer::<Page<ReceiverAccount>>(generator))],
+      codes: codes(true, &waits),
     },
     Route {
       method: "get",

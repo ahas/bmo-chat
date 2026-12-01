@@ -4,6 +4,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::contacts::{ChatAccountWay, ChatMessengerAccount, laid_flat};
 use crate::dialect::ChatMarkup;
 use crate::message::RoomKind;
 use crate::modes::ChatVoice;
@@ -56,14 +57,45 @@ pub struct ProviderRoom {
   pub modes: Option<Vec<ChatVoice>>,
 }
 
-/// The query of `GET /rooms`: only the rooms numbered after `after`, and at most `limit` of them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+/// The query of `GET /rooms`: only the rooms numbered after `after`, and at most `limit` of them, of the account
+/// `accountId` names through the person's messenger account laid flat beside it, or of the provider's own where
+/// it names none (`contract.md`, "The rooms of the account").
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct AccountRoomsQuery {
   /// A room number.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub after: Option<i64>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub limit: Option<u32>,
+  /// The account the listing is for.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub account_id: Option<i64>,
+  /// The way of the person's messenger account the listing goes through, where the person set one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_mode: Option<ChatAccountWay>,
+  /// The handle of that account, where it is the person's own sign-in and names one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_handle: Option<String>,
+  /// The node that account is signed in on, where it is read through a node.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_node: Option<String>,
+}
+
+impl AccountRoomsQuery {
+  /// The listing's query carrying a person's messenger account, its members laid flat as a query takes them.
+  pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
+    self.messenger_mode = account.map(|account| account.mode);
+    self.messenger_handle = account.and_then(|account| account.handle.clone());
+    self.messenger_node = account.and_then(|account| account.node.clone());
+    self
+  }
+
+  /// The person's messenger account the query carries; a handle or a node named with no way is no account, and
+  /// answers why.
+  pub fn messenger_account(&self) -> Result<Option<ChatMessengerAccount>, String> {
+    laid_flat(self.messenger_mode, &self.messenger_handle, &self.messenger_node)
+  }
 }
 
 /// The answer of `GET /owner`.

@@ -2595,6 +2595,20 @@
         "operationId": "listAccountRooms",
         "parameters": [
           {
+            "description": "The account the listing is for.",
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "description": "The account the listing is for.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
             "description": "A room number.",
             "in": "query",
             "name": "after",
@@ -2617,6 +2631,49 @@
               "minimum": 0,
               "type": [
                 "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The handle of that account, where it is the person's own sign-in and names one.",
+            "in": "query",
+            "name": "messengerHandle",
+            "required": false,
+            "schema": {
+              "description": "The handle of that account, where it is the person's own sign-in and names one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The way of the person's messenger account the listing goes through, where the person set one.",
+            "in": "query",
+            "name": "messengerMode",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ChatAccountWay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The way of the person's messenger account the listing goes through, where the person set one."
+            }
+          },
+          {
+            "description": "The node that account is signed in on, where it is read through a node.",
+            "in": "query",
+            "name": "messengerNode",
+            "required": false,
+            "schema": {
+              "description": "The node that account is signed in on, where it is read through a node.",
+              "type": [
+                "string",
                 "null"
               ]
             }
@@ -2649,7 +2706,7 @@
             "$ref": "#/components/responses/NotReady"
           }
         },
-        "summary": "A page of the rooms the provider's account is in, in ascending order of room number and only those after `after`, at most `limit`, each as `GET /rooms/{roomId}` answers it; refused `unsupported-capability` where the provider does not declare `roomList`.",
+        "summary": "A page of the rooms the account `accountId` names is in, read through the person's messenger account `messengerMode` names where one is handed, or of the provider's own account, in ascending order of room number and only those after `after`, at most `limit`, each as `GET /rooms/{roomId}` answers it; refused `unsupported-capability` where the provider does not declare `roomList`.",
         "tags": [
           "rooms"
         ],
@@ -3177,8 +3234,16 @@
     {
       "description": "A page of the rooms the provider's account is in, in ascending order of room number, only those after `after`; refused where the provider does not declare roomList.",
       "input": {
-        "description": "The query of `GET /rooms`: only the rooms numbered after `after`, and at most `limit` of them.",
+        "description": "The query of `GET /rooms`: only the rooms numbered after `after`, and at most `limit` of them, of the account\n`accountId` names through the person's messenger account laid flat beside it, or of the provider's own where\nit names none (`contract.md`, \"The rooms of the account\").",
         "properties": {
+          "accountId": {
+            "description": "The account the listing is for.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "after": {
             "description": "A room number.",
             "format": "int64",
@@ -3192,6 +3257,31 @@
             "minimum": 0,
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "messengerHandle": {
+            "description": "The handle of that account, where it is the person's own sign-in and names one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "messengerMode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAccountWay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The way of the person's messenger account the listing goes through, where the person set one."
+          },
+          "messengerNode": {
+            "description": "The node that account is signed in on, where it is read through a node.",
+            "type": [
+              "string",
               "null"
             ]
           }

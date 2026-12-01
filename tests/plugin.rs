@@ -268,6 +268,7 @@ async fn each_tool_answers_what_the_client_answers_for_its_route() {
   let rooms = bmo_chat_client::AccountRoomsQuery {
     after: Some(-200),
     limit: Some(5),
+    ..bmo_chat_client::AccountRoomsQuery::default()
   };
   let contacts = bmo_chat_client::ContactsQuery {
     after: Some(7),
