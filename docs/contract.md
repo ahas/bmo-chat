@@ -594,9 +594,14 @@ carry:
   a provider that declares `speakers` takes it.
 - `tag`: an opaque string the provider returns on the inbound message that is the platform's echo of this
   send. It is meant for a provider whose platform gives no message number back for a send.
-- `prefix`: the words the answers carry before them in the `human-avatar` voice, which the caller supplies. A
-  provider puts them before the words of a send that goes out in that voice, and ignores them in any other
-  voice.
+- `prefix`: the words the answers carry before them in the `human-avatar` voice, which the caller supplies, the
+  speaking agent's name tag. A provider puts them before the words of a send that goes out in that voice, and
+  ignores them in any other voice. They are the one mark the provider puts there: it keeps no prefix of its own,
+  and refuses a send in that voice that puts words out and names none or a blank one. It learns each prefix a send
+  named and keeps it past a restart, and a line it reads back from the person's account whose typed words begin
+  with one, compared as written, is handed over as the avatar's, under the room's `identity` in the
+  `human-avatar` mode, with its words as they stand, the prefix on: the receiving side reads the agent off it and
+  takes it off.
 - `replyToMessageId`: the message the send answers. A provider that does not declare `replyTo` ignores it, and
   so does every kind that answers no message: `reaction`, `pin`, `typing`, `edit` and `delete`.
 - `accountId`: the account the send goes out in (see "The account a call is for").
