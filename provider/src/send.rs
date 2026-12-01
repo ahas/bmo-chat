@@ -164,6 +164,9 @@ pub struct ChatSendRequest {
   /// The account the send goes out in; unnamed, the provider's own.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub account_id: Option<i64>,
+  /// The person's messenger account the send goes out through, where the person set one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_account: Option<crate::ChatMessengerAccount>,
 }
 
 impl ChatSendRequest {
@@ -179,6 +182,7 @@ impl ChatSendRequest {
       prefix: None,
       reply_to_message_id: None,
       account_id: None,
+      messenger_account: None,
     }
   }
 }

@@ -13,15 +13,15 @@ use axum::extract::State;
 use axum::http::{Method, Request, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use bmo_chat_client::{
-  AccountRoomsQuery, AlbumItem, AvatarChange, AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatContact,
-  ChatContactKind, ChatDeclaration, ChatDialectDeclaration, ChatDialectLimits, ChatHealth, ChatMarkup,
-  ChatMediaRequest, ChatMember, ChatMembers, ChatModeStanding, ChatNumberRanges, ChatNumberSpace,
-  ChatNumbering, ChatProviderClient, ChatReach, ChatReadMode, ChatReceiver, ChatSend, ChatSendRequest,
-  ChatSent, ChatStart, ChatStartRequest, ChatSticker, ChatVoice, ContactsQuery, DialectCheck,
-  DialectChecked, DialectRead, DialectReading, ErrorCode, FileItem, GatheredPatch, HandedMessage,
-  HeldMessage, InboundChatContext, MessageFile, MessageOrigin, MissedPicture, MissedPictureReason, Page,
-  ProviderOwner, ProviderRoom, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery, StickerItem,
-  WireError, receiver_router,
+  AccountRoomsQuery, AlbumItem, AvatarChange, AvatarsQuery, ChatAccountWay, ChatAvatar, ChatAvatarKind,
+  ChatContact, ChatContactKind, ChatDeclaration, ChatDialectDeclaration, ChatDialectLimits, ChatHealth,
+  ChatMarkup, ChatMediaRequest, ChatMember, ChatMembers, ChatMessengerAccount, ChatModeStanding,
+  ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatProviderClient, ChatReach, ChatReadMode,
+  ChatReceiver, ChatSend, ChatSendRequest, ChatSent, ChatStart, ChatStartRequest, ChatSticker, ChatVoice,
+  ContactsQuery, DialectCheck, DialectChecked, DialectRead, DialectReading, ErrorCode, FileItem,
+  GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, MissedPicture,
+  MissedPictureReason, Page, ProviderOwner, ProviderRoom, ReceiverRoom, RoomFacts, RoomKind, RoomQuery,
+  RoomsQuery, StickerItem, WireError, receiver_router,
 };
 use bmo_chat_plugin::{Side, openapi, openapi_json, tools};
 use serde::Serialize;
@@ -313,6 +313,12 @@ fn every_send() -> Vec<ChatSendRequest> {
       tag: Some("echo-1".into()),
       prefix: Some("[helper] ".into()),
       reply_to_message_id: Some(4),
+      account_id: Some(77),
+      messenger_account: Some(ChatMessengerAccount {
+        mode: ChatAccountWay::Own,
+        handle: Some("someone".into()),
+        node: None,
+      }),
       ..send(ChatSend::Text {
         text: "Hello.".into(),
         silent: true,
@@ -509,6 +515,11 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_provide
         contact_ids: vec![42, 77],
       },
       account_id: Some(77),
+      messenger_account: Some(ChatMessengerAccount {
+        mode: ChatAccountWay::Node,
+        handle: None,
+        node: Some("node-a".into()),
+      }),
     },
   ] {
     bodies.valid("post", "/rooms", Request, &start);
@@ -794,7 +805,10 @@ fn the_queries_and_keys_state_their_parameters() {
     [
       owned("accountId", "query", false),
       owned("after", "query", false),
-      owned("limit", "query", false)
+      owned("limit", "query", false),
+      owned("messengerHandle", "query", false),
+      owned("messengerMode", "query", false),
+      owned("messengerNode", "query", false)
     ]
   );
   assert_eq!(

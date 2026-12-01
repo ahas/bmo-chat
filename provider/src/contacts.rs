@@ -31,7 +31,7 @@ pub struct ChatContact {
 
 /// The query of `GET /contacts`: only the contacts numbered after `after`, and at most `limit` of them, of the
 /// account `accountId` names, or of the provider's own where it names none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ContactsQuery {
   /// A contact number.
@@ -42,6 +42,15 @@ pub struct ContactsQuery {
   /// The account the listing is for.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub account_id: Option<i64>,
+  /// The way of the person's messenger account the listing goes through, where the person set one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_mode: Option<ChatAccountWay>,
+  /// The handle of that account, where it is the person's own sign-in and names one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_handle: Option<String>,
+  /// The node that account is signed in on, where it is read through a node.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_node: Option<String>,
 }
 
 impl ContactsQuery {
@@ -73,6 +82,9 @@ pub struct ChatStartRequest {
   /// The account the start is for; unnamed, the provider's own.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub account_id: Option<i64>,
+  /// The person's messenger account the start goes through, where the person set one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_account: Option<ChatMessengerAccount>,
 }
 
 impl ChatStartRequest {
@@ -81,6 +93,7 @@ impl ChatStartRequest {
     Self {
       start,
       account_id: None,
+      messenger_account: None,
     }
   }
 }
@@ -125,4 +138,52 @@ pub enum ChatStartResult {
     contact_id: i64,
   },
   Refused(ChatRefusal),
+}
+
+/// The way a person's messenger account on a provider is read (`contract.md`, "The account a call is for").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChatAccountWay {
+  /// The person's own sign-in on the platform.
+  Own,
+  /// The account already signed in on one of the person's nodes.
+  Node,
+}
+
+/// A person's messenger account on a provider, as the person set it: their own sign-in, under `handle` where the
+/// platform shows one, or the account signed in on `node`, one of their nodes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatMessengerAccount {
+  pub mode: ChatAccountWay,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub handle: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub node: Option<String>,
+}
+
+impl ContactsQuery {
+  /// The listing's query carrying a person's messenger account, its members laid flat as a query takes them.
+  pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
+    self.messenger_mode = account.map(|account| account.mode);
+    self.messenger_handle = account.and_then(|account| account.handle.clone());
+    self.messenger_node = account.and_then(|account| account.node.clone());
+    self
+  }
+
+  /// The person's messenger account the query carries; a handle or a node named with no way is no account, and
+  /// answers why.
+  pub fn messenger_account(&self) -> Result<Option<ChatMessengerAccount>, String> {
+    match self.messenger_mode {
+      Some(mode) => Ok(Some(ChatMessengerAccount {
+        mode,
+        handle: self.messenger_handle.clone(),
+        node: self.messenger_node.clone(),
+      })),
+      None if self.messenger_handle.is_some() || self.messenger_node.is_some() => {
+        Err("a messenger account's handle or node is named with no messengerMode".to_owned())
+      }
+      None => Ok(None),
+    }
+  }
 }

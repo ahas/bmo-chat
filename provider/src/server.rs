@@ -151,6 +151,9 @@ async fn send(
   if let Some(refusal) = provider.undeclared(request.send.kind().into()) {
     return Err(refusal.into());
   }
+  if let Some(refusal) = provider.unattached(request.messenger_account.as_ref()) {
+    return Err(refusal.into());
+  }
   match provider.send(request).await? {
     ChatSendResult::Sent(sent) => Ok((StatusCode::CREATED, Json(sent))),
     ChatSendResult::Refused(refusal) => Err(refusal.into()),
@@ -184,6 +187,9 @@ async fn start_chat(
   if let Some(refusal) = provider.undeclared(request.start.capability()) {
     return Err(refusal.into());
   }
+  if let Some(refusal) = provider.unattached(request.messenger_account.as_ref()) {
+    return Err(refusal.into());
+  }
   match provider.start_chat(request).await? {
     ChatStartResult::Started(room) => Ok((StatusCode::CREATED, Json(room))),
     ChatStartResult::NoContact { contact_id } => Err(WireError::new(
@@ -205,7 +211,13 @@ async fn contacts(
   if let Some(refusal) = provider.undeclared(ChatCapability::ContactList) {
     return Err(refusal.into());
   }
-  Ok(Json(asked.page(provider.contacts(asked.account_id).await?)))
+  let messenger = asked.messenger_account().map_err(|why| {
+    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
+  })?;
+  if let Some(refusal) = provider.unattached(messenger.as_ref()) {
+    return Err(refusal.into());
+  }
+  Ok(Json(asked.page(provider.contacts_through(asked.account_id, messenger.as_ref()).await?)))
 }
 
 async fn room(

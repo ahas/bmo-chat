@@ -34,7 +34,8 @@ pub use bodies::{
 };
 pub use capability::{ChatCapability, ChatVerb};
 pub use contacts::{
-  ChatContact, ChatContactKind, ChatStart, ChatStartRequest, ChatStartResult, ContactsQuery,
+  ChatAccountWay, ChatContact, ChatContactKind, ChatMessengerAccount, ChatStart, ChatStartRequest,
+  ChatStartResult, ContactsQuery,
 };
 pub use declaration::{ChatDeclaration, ChatNodeProbe, ChatRegistration, ChatSignIn};
 pub use dialect::{ChatDialect, ChatDialectDeclaration, ChatDialectLimits, ChatMarkup};

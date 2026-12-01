@@ -14,10 +14,10 @@ use base64::engine::general_purpose::STANDARD;
 use bmo_chat::{
   ChatAvatar, ChatAvatarKind, ChatCapability, ChatContact, ChatContactKind, ChatDialect, ChatDialectLimits,
   ChatFailure, ChatMarkup, ChatMediaRequest, ChatMediaResult, ChatMember, ChatMembersResult,
-  ChatModeStanding, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPicture, ChatProvider, ChatReach,
-  ChatReadMode, ChatReceiver, ChatRefusal, ChatSend, ChatSendRequest, ChatSendResult, ChatSent, ChatStart,
-  ChatStartRequest, ChatStartResult, ChatVoice, MessageFile, ProviderRoom, RETRY_AFTER_SECONDS, RoomKind,
-  provider_router,
+  ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPicture,
+  ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend, ChatSendRequest,
+  ChatSendResult, ChatSent, ChatStart, ChatStartRequest, ChatStartResult, ChatVoice, MessageFile,
+  ProviderRoom, RETRY_AFTER_SECONDS, RoomKind, provider_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -74,6 +74,7 @@ struct Desk {
   can: BTreeSet<ChatCapability>,
   configured: Mutex<Option<String>>,
   failing: AtomicBool,
+  attaches: AtomicBool,
   asked: Mutex<Vec<String>>,
 }
 
@@ -83,8 +84,13 @@ impl Desk {
       can: can.iter().copied().collect(),
       configured: Mutex::new(None),
       failing: AtomicBool::new(false),
+      attaches: AtomicBool::new(false),
       asked: Mutex::new(Vec::new()),
     })
+  }
+
+  fn attaching(&self) {
+    self.attaches.store(true, Ordering::SeqCst);
   }
 
   fn unconfigured(&self, reason: &str) {
@@ -209,6 +215,19 @@ impl ChatProvider for Desk {
         reason: format!("no members of room {room_id} are read yet"),
       },
     })
+  }
+  fn attaches_people(&self) -> bool {
+    self.attaches.load(Ordering::SeqCst)
+  }
+  async fn contacts_through(
+    &self,
+    account_id: Option<i64>,
+    messenger: Option<&ChatMessengerAccount>,
+  ) -> Result<Vec<ChatContact>, ChatFailure> {
+    if let Some(messenger) = messenger {
+      self.ask(format!("through {messenger:?}"))?;
+    }
+    self.contacts(account_id).await
   }
   async fn contacts(&self, account_id: Option<i64>) -> Result<Vec<ChatContact>, ChatFailure> {
     self.ask(format!("contacts for {account_id:?}"))?;
@@ -760,6 +779,52 @@ async fn the_contacts_of_the_account_are_refused_where_undeclared_and_paged_by_n
   let mut asked = vec!["contacts for None"; 6];
   asked[4] = "contacts for Some(77)";
   assert_eq!(declared.asked(), asked);
+}
+
+#[tokio::test]
+async fn a_call_handing_a_persons_messenger_account_is_refused_where_the_provider_attaches_none() {
+  let desk = Desk::new(&[ChatCapability::Text, ChatCapability::ContactList, ChatCapability::StartChat]);
+  let router = router(&desk);
+  let through = json!({ "mode": "node", "node": "node-a" });
+  let send = json!({ "kind": "text", "roomId": ROOM, "fields": { "text": "hi" }, "accountId": 77,
+    "messengerAccount": through });
+  let start = json!({ "contactId": 5, "accountId": 77, "messengerAccount": through });
+  let refused = json!({
+    "code": "platform",
+    "error": "Platform: Platform acts in its own account alone and attaches no person's own messenger account."
+  });
+  assert_eq!(call(&router, "POST", "/sends", Some(send)).await, (422, refused.clone()));
+  assert_eq!(call(&router, "POST", "/rooms", Some(start)).await, (422, refused.clone()));
+  assert_eq!(
+    call(&router, "GET", "/contacts?accountId=77&messengerMode=own&messengerHandle=someone", None).await,
+    (422, refused)
+  );
+  assert_eq!(desk.asked(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_provider_that_attaches_people_is_handed_the_messenger_account_and_a_wayless_one_is_a_bad_request()
+ {
+  let desk = Desk::new(&[ChatCapability::ContactList, ChatCapability::StartChat]);
+  desk.attaching();
+  let router = router(&desk);
+  let (status, answer) =
+    call(&router, "GET", "/contacts?accountId=77&messengerMode=node&messengerNode=node-a", None).await;
+  assert_eq!(status, 200, "{answer}");
+  let start =
+    json!({ "contactId": 5, "accountId": 77, "messengerAccount": { "mode": "own", "handle": "someone" } });
+  let (status, answer) = call(&router, "POST", "/rooms", Some(start)).await;
+  assert_eq!(status, 201, "{answer}");
+  let (status, answer) = call(&router, "GET", "/contacts?messengerNode=node-a", None).await;
+  assert_eq!((status, &answer["code"]), (400, &json!("bad-request")), "{answer}");
+  assert_eq!(
+    desk.asked(),
+    vec![
+      "through ChatMessengerAccount { mode: Node, handle: None, node: Some(\"node-a\") }".to_owned(),
+      "contacts for Some(77)".to_owned(),
+      "start OneToOne { contact_id: 5 } for Some(77)".to_owned(),
+    ]
+  );
 }
 
 #[tokio::test]

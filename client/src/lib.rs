@@ -33,7 +33,10 @@ pub use bodies::{
   ProviderOwner, ProviderRoom,
 };
 pub use capability::{ChatCapability, ChatVerb};
-pub use contacts::{ChatContact, ChatContactKind, ChatStart, ChatStartRequest, ContactsQuery};
+pub use contacts::{
+  ChatAccountWay, ChatContact, ChatContactKind, ChatMessengerAccount, ChatStart, ChatStartRequest,
+  ContactsQuery,
+};
 pub use declaration::{ChatDeclaration, ChatNodeProbe, ChatRegistration, ChatSignIn};
 pub use dialect::{ChatDialectDeclaration, ChatDialectLimits, ChatMarkup};
 pub use error::{ErrorCode, RETRY_AFTER_SECONDS, WireError};

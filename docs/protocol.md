@@ -203,6 +203,7 @@ One send. The body is a send as `contract.md` states it:
 | `prefix` | optional string put before the words in the `human-avatar` voice |
 | `replyToMessageId` | optional number: the message the send answers |
 | `accountId` | optional number: the account the send goes out in (`contract.md`, "The account a call is for") |
+| `messengerAccount` | optional object: the person's messenger account the send goes out through, `mode` (`own` or `node`) with `handle` or `node` (`contract.md`, "The account a call is for") |
 
 A file's bytes (`bytes` of a document, `audio` of an audio or a voice, `bytes` of an inline album item) are
 base64 inline, or a part of a multipart body (see "Files carried as parts").
@@ -231,7 +232,8 @@ Nothing in the page says whether the receiving side holds a room; a receiving si
 
 A conversation started on the platform (`contract.md`, "Starting a conversation"). The body is one of two
 shapes, each of which may also name `accountId` (number: the account the start is for, `contract.md`, "The
-account a call is for"), and nothing else:
+account a call is for") and `messengerAccount` (object: the person's messenger account the start goes through, as
+a send names it), and nothing else:
 
 | Shape | Fields |
 |---|---|
@@ -248,8 +250,9 @@ the platform will not do is refused `platform`.
 ### `GET /contacts`
 
 The contacts of the provider's account (`contract.md`, "The contacts of the account"). The query takes `after`
-(a contact number), `limit` and `accountId` (the account the listing is for, `contract.md`, "The account a call
-is for"), each optional. The answer is a page whose `items` are contacts in ascending order of `id`, only those
+(a contact number), `limit`, `accountId` (the account the listing is for, `contract.md`, "The account a call
+is for") and the person's messenger account the listing goes through, as `messengerMode` (`own` or `node`) with
+`messengerHandle` or `messengerNode`, each optional; a handle or a node named without a mode is a bad request. The answer is a page whose `items` are contacts in ascending order of `id`, only those
 after `after`, and at most `limit` of them, each:
 
 | Field | Type |

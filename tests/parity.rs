@@ -94,6 +94,11 @@ macro_rules! fixtures {
             prefix: Some("[helper] ".into()),
             reply_to_message_id: Some(41),
             account_id: Some(77),
+            messenger_account: Some(ChatMessengerAccount {
+              mode: ChatAccountWay::Node,
+              handle: None,
+              node: Some("node-a".into()),
+            }),
           },
           ChatSendRequest::new(
             7,
@@ -521,16 +526,21 @@ macro_rules! fixtures {
             after: Some(42),
             limit: None,
             account_id: None,
+            ..ContactsQuery::default()
           },
           ContactsQuery {
             after: None,
             limit: Some(1),
             account_id: None,
+            ..ContactsQuery::default()
           },
           ContactsQuery {
             after: None,
             limit: None,
             account_id: Some(77),
+            messenger_mode: Some(ChatAccountWay::Own),
+            messenger_handle: Some("someone".into()),
+            messenger_node: None,
           },
         ]
       }
@@ -567,6 +577,11 @@ macro_rules! fixtures {
               contact_ids: vec![42, 77],
             },
             account_id: Some(77),
+            messenger_account: Some(ChatMessengerAccount {
+              mode: ChatAccountWay::Own,
+              handle: Some("someone".into()),
+              node: None,
+            }),
           },
         ]
       }
@@ -1157,6 +1172,13 @@ fn the_fixtures_hold_every_member_of_every_set() {
     assert!(on_provider::sends().iter().any(|request| request.account_id.is_some() == named));
     assert!(on_provider::starts().iter().any(|request| request.account_id.is_some() == named));
     assert!(on_provider::contact_queries().iter().any(|query| query.account_id.is_some() == named));
+    assert!(on_provider::sends().iter().any(|request| request.messenger_account.is_some() == named));
+    assert!(on_provider::starts().iter().any(|request| request.messenger_account.is_some() == named));
+    assert!(
+      on_provider::contact_queries()
+        .iter()
+        .any(|query| query.messenger_mode.is_some() == named)
+    );
   }
   let patches = on_provider::gathered_patches();
   assert!(patches.iter().any(|patch| !patch.files.is_empty() && patch.gather_failure.is_none()));
@@ -1401,7 +1423,7 @@ struct Stand {
   sends: Mutex<Vec<bmo_chat::ChatSendRequest>>,
   fetches: Mutex<Vec<bmo_chat::ChatMediaRequest>>,
   rooms: Mutex<Vec<i64>>,
-  contacts_for: Mutex<Vec<Option<i64>>>,
+  contacts_for: Mutex<Vec<(Option<i64>, Option<bmo_chat::ChatMessengerAccount>)>>,
   owners: AtomicUsize,
 }
 
@@ -1483,11 +1505,16 @@ impl bmo_chat::ChatProvider for Stand {
     Ok(listed)
   }
 
-  async fn contacts(
+  fn attaches_people(&self) -> bool {
+    true
+  }
+
+  async fn contacts_through(
     &self,
     account_id: Option<i64>,
+    messenger: Option<&bmo_chat::ChatMessengerAccount>,
   ) -> Result<Vec<bmo_chat::ChatContact>, bmo_chat::ChatFailure> {
-    self.contacts_for.lock().unwrap().push(account_id);
+    self.contacts_for.lock().unwrap().push((account_id, messenger.cloned()));
     let mut listed = on_provider::contacts();
     listed.reverse();
     Ok(listed)
@@ -1626,8 +1653,10 @@ async fn every_provider_route_is_served_by_the_real_router_and_answered_to_the_r
   for (query, page) in on_client::contact_queries().iter().zip(on_client::contact_pages()) {
     assert_eq!(client.contacts(query).await.unwrap(), page, "{query:?}");
   }
-  let accounts: Vec<Option<i64>> =
-    on_provider::contact_queries().iter().map(|query| query.account_id).collect();
+  let accounts: Vec<(Option<i64>, Option<bmo_chat::ChatMessengerAccount>)> = on_provider::contact_queries()
+    .iter()
+    .map(|query| (query.account_id, query.messenger_account().unwrap()))
+    .collect();
   assert_eq!(*stand.contacts_for.lock().unwrap(), accounts);
   for (start, room) in on_client::starts().iter().zip(on_client::provider_rooms()) {
     assert_eq!(client.start_chat(start).await.unwrap(), room, "{start:?}");

@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use crate::avatar::{ChatAvatar, ChatAvatarKind, ChatPicture};
 use crate::bodies::{ChatHealth, Page, ProviderRoom};
 use crate::capability::ChatCapability;
-use crate::contacts::{ChatContact, ChatStartRequest, ChatStartResult};
+use crate::contacts::{ChatContact, ChatMessengerAccount, ChatStartRequest, ChatStartResult};
 use crate::declaration::ChatDeclaration;
 use crate::dialect::ChatDialect;
 use crate::media::{ChatMediaRequest, ChatMediaResult};
@@ -153,6 +153,17 @@ pub trait ChatProvider: Send + Sync {
     Ok(Vec::new())
   }
 
+  /// Every contact of the account named, read through the person's messenger account the call hands, where it
+  /// hands one (`contract.md`, "The account a call is for"). The base asks it only of a provider that attaches
+  /// people's accounts where one is handed; by default the listing is the account's alone.
+  async fn contacts_through(
+    &self,
+    account_id: Option<i64>,
+    _messenger: Option<&ChatMessengerAccount>,
+  ) -> Result<Vec<ChatContact>, ChatFailure> {
+    self.contacts(account_id).await
+  }
+
   /// The members of a room (`contract.md`, "The members of a room"). The base asks only a provider that declares
   /// `memberList`; one that supplies no list of its own refuses with `unsupported-capability`.
   async fn members(&self, _room_id: i64) -> Result<ChatMembersResult, ChatFailure> {
@@ -211,6 +222,25 @@ pub trait ChatProvider: Send + Sync {
   /// That refusal where the provider does not declare the capability; null where it does.
   fn undeclared(&self, capability: ChatCapability) -> Option<ChatRefusal> {
     (!self.can().contains(&capability)).then(|| self.unsupported(capability))
+  }
+
+  /// Whether the provider attaches a person's own account through the messenger account a call hands it
+  /// (`contract.md`, "The account a call is for"); none by default, so a call that hands one is refused rather
+  /// than made in the provider's own account.
+  fn attaches_people(&self) -> bool {
+    false
+  }
+
+  /// The refusal of a call that hands a person's messenger account to a provider that attaches none; null where
+  /// the call hands none or the provider attaches people's accounts.
+  fn unattached(&self, messenger: Option<&ChatMessengerAccount>) -> Option<ChatRefusal> {
+    (messenger.is_some() && !self.attaches_people()).then(|| ChatRefusal::Platform {
+      label: self.label().to_owned(),
+      detail: format!(
+        "{} acts in its own account alone and attaches no person's own messenger account.",
+        self.label()
+      ),
+    })
   }
 
   /// How a person's node is asked whether it holds what this provider reads a person's account through there; none

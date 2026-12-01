@@ -273,10 +273,12 @@ async fn each_tool_answers_what_the_client_answers_for_its_route() {
     after: Some(7),
     limit: Some(5),
     account_id: Some(77),
+    ..Default::default()
   };
   let start = bmo_chat_client::ChatStartRequest {
     start: bmo_chat_client::ChatStart::OneToOne { contact_id: 42 },
     account_id: Some(77),
+    messenger_account: None,
   };
   let calls = [
     ("chat_declaration", json!({}), as_json(client.declaration().await.unwrap())),

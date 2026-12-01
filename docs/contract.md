@@ -244,6 +244,20 @@ platform's accounts a number stands for, and how it learns that, is the provider
   cannot act for that account, a send or a start is refused `platform` with its own reason, and a listing of
   contacts fails rather than answer another account's.
 
+A call that acts in a person's own account may also carry `messengerAccount`, the person's messenger account on
+the provider as they set it: `mode` `own`, their own sign-in, with `handle` naming it where the platform shows
+one, or `node`, the account already signed in on one of their nodes, with `node` naming that node. The caller
+hands it only where the person set one, so a call for a person who set none is the call it was before.
+
+- A provider that attaches a person's own account says so (`attaches_people`). It acts through the messenger
+  account handed and never through another way of the same person: the account signed in on the node named, or
+  the person's own sign-in. Where it cannot, a send or a start is refused `platform` with its own reason, and a
+  listing of contacts fails.
+- A provider that attaches no person's account acts in its own account alone. A send, a start or a listing of
+  contacts that carries `messengerAccount` is refused `platform` by the base without the provider being asked,
+  saying that the provider attaches no person's own account, so no call meant for a person's own account goes
+  out in another.
+
 ### The rooms of the account
 
 A provider that declares `roomList` lists the rooms its account is in, each as the `ProviderRoom` it answers
