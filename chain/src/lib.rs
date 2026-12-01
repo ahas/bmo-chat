@@ -56,6 +56,7 @@ pub struct Chain {
   address: String,
   token: String,
   declared_by: String,
+  wait: Duration,
   client: reqwest::Client,
 }
 
@@ -66,8 +67,28 @@ impl Chain {
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
       declared_by: declared_by.to_owned(),
-      client: reqwest::Client::builder().timeout(wait).build().unwrap_or_default(),
+      wait,
+      client: Self::own_builder(wait).build().unwrap_or_default(),
     }
+  }
+
+  /// The client's builder as this library holds it: the given wait, and the address carrying the call.
+  fn own_builder(wait: Duration) -> reqwest::ClientBuilder {
+    reqwest::Client::builder().timeout(wait)
+  }
+
+  /// Sets the road the asks travel (`docs/chain.md`, "What it leaves to the unit"). The road is handed
+  /// this library's builder and the service address and returns the builder to answer with, so the wait
+  /// stands under it. A unit on the same machine as the account service hands the road of its transport
+  /// and every ask travels the service's socket beside its port; with no road handed, the address carries
+  /// them, and the same URL, headers and body travel either road.
+  #[must_use]
+  pub fn with_road(
+    mut self,
+    road: impl FnOnce(reqwest::ClientBuilder, &str) -> reqwest::ClientBuilder,
+  ) -> Self {
+    self.client = road(Self::own_builder(self.wait), &self.address).build().unwrap_or_default();
+    self
   }
 
   /// Whether an account service is named at all; a unit that names none asks nothing.

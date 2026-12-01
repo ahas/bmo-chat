@@ -850,3 +850,44 @@ async fn the_rooms_of_the_account_come_as_a_page_and_their_refusal_with_its_code
   assert_eq!(refused.code(), Some(ErrorCode::UnsupportedCapability), "{refused:?}");
   assert_eq!(*asked.lock().unwrap(), [Some("after=-200&limit=1".to_owned()), None]);
 }
+
+/// A road handed at the build carries every call: the same client pointed at a loopback address
+/// reaches the provider on the Unix socket the road names when one answers there, and on the
+/// address when no road is handed (`docs/contract.md`, the road is the caller's).
+#[tokio::test]
+async fn a_handed_road_carries_the_calls_and_the_address_carries_them_otherwise() {
+  use tokio::net::{TcpListener, UnixListener};
+
+  let answered_by = |version: &'static str| {
+    axum::Router::new().route(
+      "/health",
+      axum::routing::get(move || async move {
+        axum::Json(serde_json::json!({ "ready": true, "version": version }))
+      }),
+    )
+  };
+
+  let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+  let base = format!("http://{}", listener.local_addr().unwrap());
+  let on_address = tokio::spawn(async move { axum::serve(listener, answered_by("address")).await });
+
+  let socket = std::env::temp_dir().join(format!("bmo-chat-client-road-{}", std::process::id()));
+  let _ = std::fs::remove_file(&socket);
+  let held = UnixListener::bind(&socket).unwrap();
+  let on_socket = tokio::spawn(async move { axum::serve(held, answered_by("socket")).await });
+
+  let road = socket.clone();
+  let by_road = ChatProviderClient::new(&base, TOKEN)
+    .with_road(move |builder, _| builder.unix_socket(road))
+    .health()
+    .await
+    .expect("the socket answered");
+  assert_eq!(by_road.version, "socket", "the handed road carried the call");
+
+  let by_address = ChatProviderClient::new(&base, TOKEN).health().await.expect("the address answered");
+  assert_eq!(by_address.version, "address", "with no road the address carries the call");
+
+  on_address.abort();
+  on_socket.abort();
+  let _ = std::fs::remove_file(&socket);
+}

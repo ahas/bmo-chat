@@ -31,3 +31,6 @@ and reads what it answers, the same way in every unit.
 - **The value that stands where the chain says nothing,** which the unit hands `flag` as its fallback: a unit
   that guards what a person may do names the refusal, so nothing is allowed that the chain did not allow.
 - The client keeps nothing between calls: every judgement asks afresh as it acts.
+- **Which road a call travels,** as `docs/contract.md` states it for the two chat libraries: a unit on the same
+  machine as the account service hands `with_road` the road of its transport, and every ask then travels the
+  service's socket beside its port where one stands; by default the address carries the call as written.

@@ -130,3 +130,42 @@ async fn a_write_carries_the_caller_s_key_and_the_declaring_unit_and_answers_the
 async fn a_chain_naming_no_service_says_so() {
   assert!(!Chain::new("", "", "unit-a", Duration::from_secs(1)).named());
 }
+
+/// A road handed at the build carries every ask: the same client pointed at a loopback address
+/// reaches the stand-in on the Unix socket the road names when one answers there, and on the
+/// address when no road is handed (`docs/chain.md`, "What it leaves to the unit").
+#[tokio::test]
+async fn a_handed_road_carries_the_asks_and_the_address_carries_them_otherwise() {
+  use tokio::net::{TcpListener, UnixListener};
+
+  let answered_by = |who: &'static str| {
+    axum::Router::new().route("/chain/road", get(move || async move { Json(json!({ "answered": who })) }))
+  };
+
+  let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+  let address = format!("http://{}", listener.local_addr().unwrap());
+  let on_address = tokio::spawn(async move { axum::serve(listener, answered_by("address")).await });
+
+  let socket = std::env::temp_dir().join(format!("bmo-chat-chain-road-{}", std::process::id()));
+  let _ = std::fs::remove_file(&socket);
+  let held = UnixListener::bind(&socket).unwrap();
+  let on_socket = tokio::spawn(async move { axum::serve(held, answered_by("socket")).await });
+
+  let road = socket.clone();
+  let asked = Chain::new(&address, "t", "unit-a", Duration::from_secs(1))
+    .with_road(move |builder, _| builder.unix_socket(road))
+    .read("/chain/road", None)
+    .await
+    .unwrap();
+  assert_eq!(asked.body["answered"], json!("socket"), "the handed road carried the ask");
+
+  let plain = Chain::new(&address, "t", "unit-a", Duration::from_secs(1))
+    .read("/chain/road", None)
+    .await
+    .unwrap();
+  assert_eq!(plain.body["answered"], json!("address"), "with no road the address carries the ask");
+
+  on_address.abort();
+  on_socket.abort();
+  let _ = std::fs::remove_file(&socket);
+}

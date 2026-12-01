@@ -646,3 +646,63 @@ async fn a_mark_or_a_change_goes_only_while_the_provider_declares_what_hears_it(
   );
   assert_eq!(waiter.waits(), [], "nothing was refused, so nothing waited");
 }
+
+/// A road handed at the build carries every call: the same link pointed at a loopback address
+/// reaches the receiving side on the Unix socket the road names when one answers there, and on the
+/// address when no road is handed (`docs/contract.md`, the road is the caller's).
+#[tokio::test]
+async fn a_handed_road_carries_the_calls_and_the_address_carries_them_otherwise() {
+  use tokio::net::UnixListener;
+
+  let answered_with = |id: i64| {
+    axum::Router::new().route(
+      "/receiving/rooms/{room}",
+      any(move |Path(_): Path<i64>| async move {
+        (
+          StatusCode::OK,
+          Json(
+            json!({ "id": id, "listened": true, "read": true, "oldestMessageId": 5, "oldestSentAt": null }),
+          ),
+        )
+      }),
+    )
+  };
+
+  let listener = Listening::on(own_listener().await, answered_with(ROOM)).await;
+  let base = listener.base();
+
+  let socket = std::env::temp_dir().join(format!("bmo-chat-link-road-{}", std::process::id()));
+  let _ = std::fs::remove_file(&socket);
+  let held = UnixListener::bind(&socket).unwrap();
+  let on_socket = tokio::spawn(async move { axum::serve(held, answered_with(ROOM + 1)).await });
+
+  let road = socket.clone();
+  let by_road = ChatReceiverLink::new(&base, TOKEN)
+    .with_road(move |builder, _| builder.unix_socket(road))
+    .room(
+      ROOM,
+      RoomQuery {
+        via: "road".to_owned(),
+      },
+    )
+    .await
+    .expect("the socket answered")
+    .expect("the room was held");
+  assert_eq!(by_road.id, ROOM + 1, "the handed road carried the call");
+
+  let by_address = ChatReceiverLink::new(&base, TOKEN)
+    .room(
+      ROOM,
+      RoomQuery {
+        via: "road".to_owned(),
+      },
+    )
+    .await
+    .expect("the address answered")
+    .expect("the room was held");
+  assert_eq!(by_address.id, ROOM, "with no road the address carries the call");
+
+  listener.close().await;
+  on_socket.abort();
+  let _ = std::fs::remove_file(&socket);
+}

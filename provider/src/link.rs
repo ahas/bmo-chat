@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use reqwest::header::CONTENT_TYPE;
-use reqwest::{Client, Method};
+use reqwest::{Client, ClientBuilder, Method};
 use serde::Serialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde_json::Value;
@@ -158,10 +158,7 @@ impl ChatReceiverLink {
   /// A link to the receiving side at `base`, with the default patience. It reads no environment of its own,
   /// so no proxy is taken from it.
   pub fn new(base: impl Into<String>, token: impl Into<String>) -> Self {
-    let client = Client::builder()
-      .no_proxy()
-      .build()
-      .expect("a client with no TLS and no proxy always builds");
+    let client = Self::own_builder().build().expect("a client with no TLS and no proxy always builds");
     Self {
       base: base.into().trim_end_matches('/').to_owned(),
       token: token.into(),
@@ -169,6 +166,25 @@ impl ChatReceiverLink {
       client,
       declarer: Declarer::default(),
     }
+  }
+
+  /// The client's builder as this library holds it: no proxy, and the address carrying the call.
+  fn own_builder() -> ClientBuilder {
+    Client::builder().no_proxy()
+  }
+
+  /// Sets the road the calls to `base` travel (`docs/contract.md`: the road is the caller's). The road is
+  /// handed this library's builder and the base address and returns the builder to answer with, so the
+  /// library's own options stand under it. A provider that stands on the same machine as the receiving
+  /// side hands the road of its transport and the calls travel the receiving side's socket beside its
+  /// port; with no road handed, the address carries them, and no route, header or body changes with the
+  /// road.
+  #[must_use]
+  pub fn with_road(mut self, road: impl FnOnce(ClientBuilder, &str) -> ClientBuilder) -> Self {
+    self.client = road(Self::own_builder(), &self.base)
+      .build()
+      .expect("a client with no TLS and no proxy always builds");
+    self
   }
 
   pub fn with_patience(mut self, patience: ChatPatience) -> Self {

@@ -17,6 +17,15 @@ The two libraries talk only over HTTP, in the shapes `protocol.md` states. Neith
 neither depends on any other `bmo-` package: each defines the same wire shapes on its own, and a test in the
 repository root checks that the two still agree. The plugin depends on bmo-chat-client alone.
 
+Where a call travels is the caller's, not the protocol's: the client, the link and the chain's client each
+answers to a road — a function handed the request builder and the base address, returning the builder to answer
+with — and by default the address carries the call as written. A caller that stands on the same machine as the
+unit it calls hands the road of its own transport, and the call then travels that unit's socket beside its port
+(where one stands: `docs/transport.md` in bmo-app-sdk states the road, and a consumer reaches it through
+`bmo-app-transport`). The libraries name no transport, read no setting of the machine and change nothing about
+what crosses the wire: the same URL, headers and body travel either road, and the unit called is told nothing
+of the road it came by.
+
 This document states the pieces: what a message, a room, a sender, a capability and a send are. `protocol.md`
 states the routes that carry them. Field names below are as they cross the wire.
 
