@@ -31,7 +31,17 @@ pub enum ChatRefusal {
   SpeakerUnnumbered { label: String, speaker: String },
   /// The provider is not ready yet.
   NotReady { label: String },
-  /// The provider's own English reason.
+  /// The room is read and takes no words in the voice the send names; the provider's own English reason.
+  ReadOnly { label: String, detail: String },
+  /// The account the call is for cannot be spoken in now: it is signed out, attached nowhere or out of reach;
+  /// the provider's own English reason.
+  AccountUnavailable { label: String, detail: String },
+  /// The message is not one the provider changes in the voice the call names; the provider's own English
+  /// reason.
+  Unchangeable { label: String, detail: String },
+  /// A file of the send is larger than the provider carries; the provider's own English reason.
+  TooLarge { label: String, detail: String },
+  /// Any other refusal of the platform's or the provider's; the provider's own English reason.
   Platform { label: String, detail: String },
   /// The message is one the platform no longer has, or will never let change again, so the caller lets go
   /// of it instead of asking again; the provider's own English reason.
@@ -47,6 +57,10 @@ impl ChatRefusal {
       | Self::SpeakerNotAllowed { label, .. }
       | Self::SpeakerUnnumbered { label, .. }
       | Self::NotReady { label }
+      | Self::ReadOnly { label, .. }
+      | Self::AccountUnavailable { label, .. }
+      | Self::Unchangeable { label, .. }
+      | Self::TooLarge { label, .. }
       | Self::Platform { label, .. }
       | Self::Gone { label, .. } => label,
     }
@@ -60,6 +74,10 @@ impl ChatRefusal {
       Self::SpeakerNotAllowed { .. } => ErrorCode::SpeakerNotAllowed,
       Self::SpeakerUnnumbered { .. } => ErrorCode::SpeakerUnnumbered,
       Self::NotReady { .. } => ErrorCode::NotReady,
+      Self::ReadOnly { .. } => ErrorCode::ReadOnly,
+      Self::AccountUnavailable { .. } => ErrorCode::AccountUnavailable,
+      Self::Unchangeable { .. } => ErrorCode::Unchangeable,
+      Self::TooLarge { .. } => ErrorCode::TooLarge,
       Self::Platform { .. } => ErrorCode::Platform,
       Self::Gone { .. } => ErrorCode::Gone,
     }
@@ -86,7 +104,12 @@ impl fmt::Display for ChatRefusal {
         write!(f, "{label} has no number for {speaker}, so it cannot send in that name.")
       }
       Self::NotReady { label } => write!(f, "{label} is not ready yet."),
-      Self::Platform { label, detail } | Self::Gone { label, detail } => write!(f, "{label}: {detail}"),
+      Self::ReadOnly { label, detail }
+      | Self::AccountUnavailable { label, detail }
+      | Self::Unchangeable { label, detail }
+      | Self::TooLarge { label, detail }
+      | Self::Platform { label, detail }
+      | Self::Gone { label, detail } => write!(f, "{label}: {detail}"),
     }
   }
 }

@@ -26,7 +26,7 @@ use crate::parts::arrived;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange,
-  ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
+  ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 
 /// What the receiving side does with what a provider hands over, and how it answers what a provider asks.
@@ -68,6 +68,13 @@ pub trait ChatReceiver: Send + Sync {
 
   /// Messages of one room deleted on the platform: each one held marked deleted, its words kept.
   async fn deleted(&self, deletion: Deletion) -> Result<(), WireError>;
+
+  /// A chat the provider gives another number than the one the receiving side may hold it under: what it holds of
+  /// the old room becomes the new room's. Told again for a room moved already, or for one nothing is held of,
+  /// it changes nothing. The default passes every one over, for a receiving side that moves no room.
+  async fn room_moved(&self, _moved: RoomMove) -> Result<(), WireError> {
+    Ok(())
+  }
 
   /// A person writing in a room now, or no longer; a mark about a room nothing is held of is passed over.
   /// The default passes every mark over, for a receiving side that shows no typing.
@@ -135,6 +142,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
     .route("/avatar-changes", post(avatars_changed))
     .route("/reaction-changes", post(reactions_changed))
     .route("/deletions", post(deleted))
+    .route("/room-moves", post(room_moved))
     .route("/typing-marks", post(typing_marked))
     .route("/presence-changes", post(presence_changed))
     .fallback(no_route)
@@ -371,6 +379,22 @@ async fn deleted(
   let deletion: Deletion = read(&body)?;
   served.receiver.deleted(deletion.clone()).await?;
   Ok((StatusCode::CREATED, Json(deletion)))
+}
+
+async fn room_moved(
+  State(served): State<Served>,
+  body: Bytes,
+) -> Result<(StatusCode, Json<RoomMove>), Answer> {
+  let moved: RoomMove = read(&body)?;
+
+  if moved.from_room_id == moved.to_room_id {
+    return Err(Answer(WireError::new(
+      ErrorCode::BadRequest,
+      format!("The room {} cannot move to its own number.", moved.from_room_id),
+    )));
+  }
+  served.receiver.room_moved(moved.clone()).await?;
+  Ok((StatusCode::CREATED, Json(moved)))
 }
 
 async fn typing_marked(

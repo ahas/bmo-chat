@@ -411,6 +411,9 @@ fn error_shape_and_statuses() {
     (ErrorCode::NoPictureSent, "no-picture-sent", 422),
     (ErrorCode::SpeakerNotAllowed, "speaker-not-allowed", 403),
     (ErrorCode::SpeakerUnnumbered, "speaker-unnumbered", 422),
+    (ErrorCode::ReadOnly, "read-only", 422),
+    (ErrorCode::AccountUnavailable, "account-unavailable", 422),
+    (ErrorCode::Unchangeable, "unchangeable", 422),
     (ErrorCode::Platform, "platform", 422),
   ];
   assert_eq!(codes.len(), <ErrorCode as strum::VariantArray>::VARIANTS.len(), "every code is listed");

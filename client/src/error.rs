@@ -45,6 +45,12 @@ pub enum ErrorCode {
   SpeakerNotAllowed,
   /// Refused: the provider has no number in the room for the speaker the send names.
   SpeakerUnnumbered,
+  /// Refused: the room is read and takes no words in the voice the send names.
+  ReadOnly,
+  /// Refused: the account the call is for cannot be spoken in now.
+  AccountUnavailable,
+  /// Refused: the message is not one the provider changes in the voice the call names.
+  Unchangeable,
   /// Refused by the platform, for the provider's own English reason.
   Platform,
 }
@@ -60,7 +66,13 @@ impl ErrorCode {
       Self::Conflict => 409,
       Self::Gone => 410,
       Self::TooLarge => 413,
-      Self::UnsupportedCapability | Self::NoPictureSent | Self::SpeakerUnnumbered | Self::Platform => 422,
+      Self::UnsupportedCapability
+      | Self::NoPictureSent
+      | Self::SpeakerUnnumbered
+      | Self::ReadOnly
+      | Self::AccountUnavailable
+      | Self::Unchangeable
+      | Self::Platform => 422,
       Self::Failed => 500,
       Self::UpstreamFailed => 502,
       Self::NotReady => 503,
@@ -102,6 +114,16 @@ impl ErrorCode {
       }
       Self::SpeakerUnnumbered => {
         "refused: the provider has no number in the room for the speaker the send names."
+      }
+      Self::ReadOnly => {
+        "refused: the room is read and takes no words in the voice the send names; the sentence says why."
+      }
+      Self::AccountUnavailable => {
+        "refused: the account the call is for cannot be spoken in now; the sentence says why."
+      }
+      Self::Unchangeable => {
+        "refused: the message is not one the provider changes in the voice the call names; the sentence says \
+         why."
       }
       Self::Platform => "refused by the platform; the sentence is the provider's own English reason.",
     }

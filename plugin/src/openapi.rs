@@ -10,8 +10,8 @@ use bmo_chat_client::{
   ChatAvatar, ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent,
   ChatStartRequest, ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading,
   ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange,
-  ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
-  TypingMark, WireError,
+  ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery,
+  RoomsQuery, TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -342,6 +342,10 @@ const SEND_REFUSALS: &[ErrorCode] = &[
   ErrorCode::UnsupportedCapability,
   ErrorCode::NoPictureSent,
   ErrorCode::SpeakerUnnumbered,
+  ErrorCode::ReadOnly,
+  ErrorCode::AccountUnavailable,
+  ErrorCode::Unchangeable,
+  ErrorCode::TooLarge,
   ErrorCode::Platform,
   ErrorCode::NotReady,
   ErrorCode::Failed,
@@ -733,6 +737,20 @@ fn receiver_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       body: Some(generator.subschema_for::<Deletion>()),
       parts: false,
       answers: vec![(201, json_answer::<Deletion>(generator))],
+      codes: codes(true, &waits),
+    },
+    Route {
+      method: "post",
+      path: "/room-moves",
+      id: "createRoomMoves",
+      tag: "room-moves",
+      summary: "A chat the provider gives another number than the one the receiving side may hold it under, \
+        with how its message numbers read in the new room; one moved already, or of which nothing is held, \
+        changes nothing.",
+      parameters: Vec::new(),
+      body: Some(generator.subschema_for::<RoomMove>()),
+      parts: false,
+      answers: vec![(201, json_answer::<RoomMove>(generator))],
       codes: codes(true, &waits),
     },
     Route {

@@ -21,7 +21,7 @@ use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount,
-  ReceiverRoom, RoomQuery, RoomsQuery,
+  ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 use crate::refusal::ChatRefusal;
 use crate::send::{ChatSendRequest, ChatSendResult};
@@ -74,6 +74,12 @@ pub trait ChatReceiver: Send + Sync {
 
   /// Messages of one room deleted on the platform.
   async fn deleted(&self, deletion: Deletion) -> Result<(), ChatFailure>;
+
+  /// A chat the provider gives another number than the one the receiving side may hold it under. A receiving
+  /// side that moves no room passes it over, and the link reads one serving no such route the same.
+  async fn room_moved(&self, _moved: RoomMove) -> Result<(), ChatFailure> {
+    Ok(())
+  }
 
   /// A person writing in a room now, or no longer. A receiving side that shows no typing passes it over.
   async fn typing_marked(&self, _mark: TypingMark) -> Result<(), ChatFailure> {

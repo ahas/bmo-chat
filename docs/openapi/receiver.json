@@ -1,6 +1,16 @@
 {
   "components": {
     "responses": {
+      "AccountUnavailable": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`account-unavailable`: refused: the account the call is for cannot be spoken in now; the sentence says why."
+      },
       "BadRequest": {
         "content": {
           "application/json": {
@@ -110,6 +120,16 @@
         },
         "description": "`platform`: refused by the platform; the sentence is the provider's own English reason."
       },
+      "ReadOnly": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`read-only`: refused: the room is read and takes no words in the voice the send names; the sentence says why."
+      },
       "SpeakerNotAllowed": {
         "content": {
           "application/json": {
@@ -159,6 +179,16 @@
           }
         },
         "description": "`unavailable`: the platform would not give the files asked for; the sentence says why."
+      },
+      "Unchangeable": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`unchangeable`: refused: the message is not one the provider changes in the voice the call names; the sentence says why."
       },
       "UnsupportedCapability": {
         "content": {
@@ -426,6 +456,21 @@
           {
             "const": "speaker-unnumbered",
             "description": "Refused: the provider has no number in the room for the speaker the send names.",
+            "type": "string"
+          },
+          {
+            "const": "read-only",
+            "description": "Refused: the room is read and takes no words in the voice the send names.",
+            "type": "string"
+          },
+          {
+            "const": "account-unavailable",
+            "description": "Refused: the account the call is for cannot be spoken in now.",
+            "type": "string"
+          },
+          {
+            "const": "unchangeable",
+            "description": "Refused: the message is not one the provider changes in the voice the call names.",
             "type": "string"
           },
           {
@@ -722,6 +767,29 @@
         ],
         "type": "object"
       },
+      "NumberSpan": {
+        "description": "The message numbers from `first` to `last`, each moved by `add`.",
+        "properties": {
+          "add": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "first": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "first",
+          "last",
+          "add"
+        ],
+        "type": "object"
+      },
       "PersonPresence": {
         "description": "One person's presence, by their number in the provider's `people` space.",
         "properties": {
@@ -1005,6 +1073,35 @@
             "type": "string"
           }
         ]
+      },
+      "RoomMove": {
+        "description": "The body of `POST /room-moves`: a chat the receiving side holds under a number the provider gives it no longer,\nand the number it gives the same chat now (`contract.md`, \"A room given another number\").",
+        "properties": {
+          "fromRoomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "numbers": {
+            "description": "How the provider's message numbers of the old room read in the new one; a number in no span is the same\nin both.",
+            "items": {
+              "$ref": "#/components/schemas/NumberSpan"
+            },
+            "type": "array"
+          },
+          "toRoomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "via",
+          "fromRoomId",
+          "toRoomId"
+        ],
+        "type": "object"
       },
       "TypingMark": {
         "description": "The body of `POST /typing-marks`: a person writing in a room now, or no longer.",
@@ -1407,6 +1504,55 @@
           "bad-request",
           "unauthorized",
           "not-found",
+          "not-ready",
+          "failed"
+        ]
+      }
+    },
+    "/room-moves": {
+      "post": {
+        "operationId": "createRoomMoves",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomMove"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotReady"
+          }
+        },
+        "summary": "A chat the provider gives another number than the one the receiving side may hold it under, with how its message numbers read in the new room; one moved already, or of which nothing is held, changes nothing.",
+        "tags": [
+          "room-moves"
+        ],
+        "x-codes": [
+          "bad-request",
+          "unauthorized",
           "not-ready",
           "failed"
         ]
@@ -1836,6 +1982,9 @@
     },
     {
       "name": "deletions"
+    },
+    {
+      "name": "room-moves"
     },
     {
       "name": "typing-marks"

@@ -228,7 +228,8 @@ A provider answers what it knows of any room number as one `ProviderRoom`:
 A room's `modes` are the provider's own account of the room: a provider whose rooms all take the same modes
 lists its declared ones for every room, and one whose platform reads some rooms through another account lists
 each room's own. A send naming a voice the room's `modes` do not hold, or naming none in a room whose `modes` do
-not hold the voice the provider answers rooms by, is refused `platform`, with the provider's own reason.
+not hold the voice the provider answers rooms by, is refused `read-only` where the room is only read in another
+voice and `platform` otherwise, with the provider's own reason.
 
 A room whose `modes` hold `human-reader` alone is **read-only**: it is read through a person's account, and only
 that person's own words go into it. Nothing answers there, so the receiving side wakes no answerer in it and
@@ -250,7 +251,7 @@ platform's accounts a number stands for, and how it learns that, is the provider
 - Left out or null, the call is for the provider's own account, the one it holds where it holds no other.
 - A provider that holds its own account alone takes every call as for that account, whichever it names.
 - A provider that holds an account for each person acts in the account named and never in another. Where it
-  cannot act for that account, a send or a start is refused `platform` with its own reason, and a listing of
+  cannot act for that account, a send or a start is refused `account-unavailable` with its own reason, and a listing of
   rooms or of contacts fails rather than answer another account's.
 
 A call that acts in a person's own account may also carry `messengerAccount`, the person's messenger account on
@@ -260,7 +261,7 @@ hands it only where the person set one, so a call for a person who set none is t
 
 - A provider that attaches a person's own account says so (`attaches_people`). It acts through the messenger
   account handed and never through another way of the same person: the account signed in on the node named, or
-  the person's own sign-in. Where it cannot, a send or a start is refused `platform` with its own reason, and a
+  the person's own sign-in. Where it cannot, a send or a start is refused `account-unavailable` with its own reason, and a
   listing of rooms or of contacts fails.
 - A provider that attaches no person's account acts in its own account alone. A send, a start or a listing of
   rooms or of contacts that carries `messengerAccount` is refused `platform` by the base without the provider being asked,
@@ -531,6 +532,7 @@ hands the bytes over:
 | avatars changed | the rooms and people whose kept profile picture changed, as an `AvatarChange` |
 | reactions changed | the reactions on one message as the platform shows them now, as a `ReactionChange` |
 | deleted | messages of one room deleted on the platform, as a `Deletion` |
+| room moved | a chat the provider gives another number than the one the receiving side may hold it under, as a `RoomMove` (see "A room given another number") |
 | typing marked | a person writing in a room now, or no longer, as a `TypingMark` (see "Typing and presence") |
 | presence changed | whether people are reachable now, as a `PresenceChange` (see "Typing and presence") |
 | room | one room as the receiving side holds it, a `ReceiverRoom`: whether it listens to the room, whether it asked for the room to be read, and the oldest message it holds of it; none where it holds nothing of the room |
@@ -576,6 +578,21 @@ for it.
 A provider that reads rooms' past back, one that declares `history`, asks which rooms it may read back and
 from where, and hands each past message over as `history`, never as `live`, so nothing is woken for words said
 long ago. Its provider key, `via`, names the provider in every call that is not about a message it carries.
+
+### A room given another number
+
+A provider may come to give a chat another number than the one it handed its lines over under before: two
+chats that shared a number are told apart, or a chat moves to the numbers of the account it is read through.
+The receiving side then holds one chat under two rooms, and a send into the old one reaches nobody. So the
+provider tells the receiving side, as a `RoomMove`: the number it gives no longer, the number it gives the same
+chat now, and how its message numbers of the old room read in the new one, as spans each moved by one amount.
+
+- **Only the same chat is told.** Where the old number still is a chat of its own, however little of it is
+  used, it is no move, and the provider says nothing.
+- **It is told again at will.** A provider tells every move it knows of as it starts and as it learns one; the
+  receiving side moves what it holds of the old room once, and a move it made already changes nothing.
+- **What becomes of the rows is the receiving side's:** a message both rooms hold stands once, what only the
+  old room held is the new room's, and the old number leads to the new room as long as no chat stands under it.
 
 ## Typing and presence
 
@@ -737,8 +754,16 @@ matches on the code and shows the sentence.
 | `speaker-not-allowed` | 403 | `label`, `speaker` | "{label} cannot send in the name of {speaker}." |
 | `speaker-unnumbered` | 422 | `label`, `speaker` | "{label} has no number for {speaker}, so it cannot send in that name." |
 | `not-ready` | 503 | `label` | "{label} is not ready yet." |
+| `read-only` | 422 | `label`, `detail` | "{label}: {detail}", for a room that is read and takes no words in the voice the send names |
+| `account-unavailable` | 422 | `label`, `detail` | "{label}: {detail}", for an account the call is for that cannot be spoken in now: signed out, attached nowhere or out of reach |
+| `unchangeable` | 422 | `label`, `detail` | "{label}: {detail}", for a message the provider does not change in the voice the call names |
+| `too-large` | 413 | `label`, `detail` | "{label}: {detail}", for a file larger than the provider carries |
 | `platform` | 422 | `label`, `detail` | "{label}: {detail}" where {detail} is the provider's own English reason |
 | `gone` | 410 | `label`, `detail` | "{label}: {detail}", for a message the platform no longer has or will never let change again, so the caller lets go of it instead of asking again |
+
+A provider gives the narrowest code that says what is so, since a caller that shows a person why their words did
+not go has the code alone to choose its words by. `platform` is for what none of the others names, and for a provider
+that cannot tell them apart.
 
 A fetch the platform would not give is no refusal: it crosses as 404 `unavailable`, with the platform's reason
 as `error`.

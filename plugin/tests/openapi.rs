@@ -221,7 +221,7 @@ impl ChatReceiver for Takes {
 async fn every_receiving_side_route_of_the_document_is_served() {
   let router = receiver_router(Arc::new(Takes), TOKEN);
   let routes = routes(Side::Receiver);
-  assert_eq!(routes.len(), 11);
+  assert_eq!(routes.len(), 12);
   for (method, path) in routes {
     let path = path
       .replace("{roomId}", "-100")
@@ -698,6 +698,18 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
   };
   bodies.valid("post", "/reaction-changes", Request, &reactions);
   bodies.valid("post", "/reaction-changes", Answer(201), &reactions);
+  let moved = bmo_chat_client::RoomMove {
+    via: "stand-in".into(),
+    from_room_id: 42,
+    to_room_id: -8_000,
+    numbers: vec![bmo_chat_client::NumberSpan {
+      first: -1_000_000_000,
+      last: -1,
+      add: 1_000_000_000,
+    }],
+  };
+  bodies.valid("post", "/room-moves", Request, &moved);
+  bodies.valid("post", "/room-moves", Answer(201), &moved);
   let deletion = bmo_chat_client::Deletion {
     via: "stand-in".into(),
     room_id: -100,

@@ -1,6 +1,16 @@
 {
   "components": {
     "responses": {
+      "AccountUnavailable": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`account-unavailable`: refused: the account the call is for cannot be spoken in now; the sentence says why."
+      },
       "BadRequest": {
         "content": {
           "application/json": {
@@ -110,6 +120,16 @@
         },
         "description": "`platform`: refused by the platform; the sentence is the provider's own English reason."
       },
+      "ReadOnly": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`read-only`: refused: the room is read and takes no words in the voice the send names; the sentence says why."
+      },
       "SpeakerNotAllowed": {
         "content": {
           "application/json": {
@@ -159,6 +179,16 @@
           }
         },
         "description": "`unavailable`: the platform would not give the files asked for; the sentence says why."
+      },
+      "Unchangeable": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`unchangeable`: refused: the message is not one the provider changes in the voice the call names; the sentence says why."
       },
       "UnsupportedCapability": {
         "content": {
@@ -1685,6 +1715,21 @@
             "type": "string"
           },
           {
+            "const": "read-only",
+            "description": "Refused: the room is read and takes no words in the voice the send names.",
+            "type": "string"
+          },
+          {
+            "const": "account-unavailable",
+            "description": "Refused: the account the call is for cannot be spoken in now.",
+            "type": "string"
+          },
+          {
+            "const": "unchangeable",
+            "description": "Refused: the message is not one the provider changes in the voice the call names.",
+            "type": "string"
+          },
+          {
             "const": "platform",
             "description": "Refused by the platform, for the provider's own English reason.",
             "type": "string"
@@ -3120,6 +3165,9 @@
           "410": {
             "$ref": "#/components/responses/Gone"
           },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3128,7 +3176,7 @@
                 }
               }
             },
-            "description": "- `unsupported-capability`: refused: the provider does not declare the capability the call needs.\n- `no-picture-sent`: refused: none of the pictures of the send went; the sentence names each with why.\n- `speaker-unnumbered`: refused: the provider has no number in the room for the speaker the send names.\n- `platform`: refused by the platform; the sentence is the provider's own English reason."
+            "description": "- `unsupported-capability`: refused: the provider does not declare the capability the call needs.\n- `no-picture-sent`: refused: none of the pictures of the send went; the sentence names each with why.\n- `speaker-unnumbered`: refused: the provider has no number in the room for the speaker the send names.\n- `read-only`: refused: the room is read and takes no words in the voice the send names; the sentence says why.\n- `account-unavailable`: refused: the account the call is for cannot be spoken in now; the sentence says why.\n- `unchangeable`: refused: the message is not one the provider changes in the voice the call names; the sentence says why.\n- `platform`: refused by the platform; the sentence is the provider's own English reason."
           },
           "500": {
             "$ref": "#/components/responses/Failed"
@@ -3149,6 +3197,10 @@
           "unsupported-capability",
           "no-picture-sent",
           "speaker-unnumbered",
+          "read-only",
+          "account-unavailable",
+          "unchangeable",
+          "too-large",
           "platform",
           "not-ready",
           "failed"

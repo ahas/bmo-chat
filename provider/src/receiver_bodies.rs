@@ -161,3 +161,35 @@ pub struct MessageStamp {
   /// Epoch milliseconds.
   pub sent_at: i64,
 }
+
+/// The body of `POST /room-moves`: a chat the receiving side holds under a number the provider gives it no longer,
+/// and the number it gives the same chat now (`contract.md`, "A room given another number").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomMove {
+  pub via: String,
+  pub from_room_id: i64,
+  pub to_room_id: i64,
+  /// How the provider's message numbers of the old room read in the new one; a number in no span is the same
+  /// in both.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub numbers: Vec<NumberSpan>,
+}
+
+impl RoomMove {
+  /// The number the message the provider knew as `number` in the old room carries in the new one.
+  pub fn renumbered(&self, number: i64) -> i64 {
+    let span = self.numbers.iter().find(|span| (span.first..=span.last).contains(&number));
+
+    span.map_or(number, |span| number.saturating_add(span.add))
+  }
+}
+
+/// The message numbers from `first` to `last`, each moved by `add`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NumberSpan {
+  pub first: i64,
+  pub last: i64,
+  pub add: i64,
+}

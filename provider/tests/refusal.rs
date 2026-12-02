@@ -158,6 +158,22 @@ fn every_refusal_crosses_as_its_code_and_sentence_and_keeps_its_label() {
       speaker: "helper-3".into(),
     },
     ChatRefusal::NotReady { label: label() },
+    ChatRefusal::ReadOnly {
+      label: label(),
+      detail: "Only read.".into(),
+    },
+    ChatRefusal::AccountUnavailable {
+      label: label(),
+      detail: "Signed out.".into(),
+    },
+    ChatRefusal::Unchangeable {
+      label: label(),
+      detail: "Another's words.".into(),
+    },
+    ChatRefusal::TooLarge {
+      label: label(),
+      detail: "Too large.".into(),
+    },
     ChatRefusal::Platform {
       label: label(),
       detail: "No.".into(),

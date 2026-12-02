@@ -128,6 +128,10 @@ key crosses.
 | 422 | `unsupported-capability` | the provider does not declare the capability the send or the call needs |
 | 422 | `no-picture-sent` | none of the pictures of a send went |
 | 422 | `speaker-unnumbered` | the provider has no number in the room for the speaker the send names |
+| 413 | `too-large` | a file of the send is larger than the provider carries; the sentence says why |
+| 422 | `read-only` | the room is read and takes no words in the voice the send names; the sentence says why |
+| 422 | `account-unavailable` | the account the call is for cannot be spoken in now; the sentence says why |
+| 422 | `unchangeable` | the message is not one the provider changes in the voice the call names; the sentence says why |
 | 422 | `platform` | the platform refused, for the provider's own English reason |
 | 503 | `not-ready` | the provider is not ready yet: the same code and status as the error above |
 
@@ -372,6 +376,7 @@ its type as `Content-Type`. Where none is kept, or the provider does not declare
 | `POST` | `/avatar-changes` | 201, word that kept pictures changed |
 | `POST` | `/reaction-changes` | 201, a message's reactions as the platform shows them now |
 | `POST` | `/deletions` | 201, messages deleted on the platform |
+| `POST` | `/room-moves` | 201, a chat the provider gives another number than the one it may be held under |
 | `POST` | `/typing-marks` | 201, a person writing in a room now, or no longer |
 | `POST` | `/presence-changes` | 201, whether people are reachable now |
 
@@ -510,6 +515,17 @@ Messages of one room deleted on the platform. The body is `via`, `roomId`, `mess
 `{senderId, sentAt}` naming the messages the account knows by no number the receiving side holds. The receiving
 side marks each message it holds as deleted, keeping its words, and passes over one it does not hold. The answer is
 201 with the deletion as taken.
+
+### `POST /room-moves`
+
+A chat the provider gives another number than the one the receiving side may hold it under, as `contract.md`
+states ("A room given another number"). The body is `via`, `fromRoomId`, the number it gives no longer,
+`toRoomId`, the number it gives the same chat now, and `numbers`, a list of `{first, last, add}`: a message the
+provider knew in the old room by a number from `first` to `last` carries that number and `add` together in the
+new one, and a number in no span is the same in both. The answer is 201 with the move as taken. The receiving
+side may carry it out after it answered; a move told again, or of a room nothing is held of, changes nothing and
+is answered the same. A move to the room's own number is answered 400 `bad-request`. The link reads a receiving
+side that serves no such route as one that moves no room.
 
 ### `POST /typing-marks`
 

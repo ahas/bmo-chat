@@ -842,6 +842,27 @@ macro_rules! fixtures {
         }]
       }
 
+      pub fn room_moves() -> Vec<RoomMove> {
+        vec![
+          RoomMove {
+            via: "stand-in".into(),
+            from_room_id: 42,
+            to_room_id: -8_000,
+            numbers: vec![NumberSpan {
+              first: -1_000_000_000,
+              last: -1,
+              add: 1_000_000_000,
+            }],
+          },
+          RoomMove {
+            via: "stand-in".into(),
+            from_room_id: 43,
+            to_room_id: -8_001,
+            numbers: vec![],
+          },
+        ]
+      }
+
       pub fn deletions() -> Vec<Deletion> {
         vec![Deletion {
           via: "stand-in".into(),
@@ -1053,6 +1074,9 @@ macro_rules! fixtures {
             ErrorCode::SpeakerUnnumbered,
             "Stand-in has no number for helper, so it cannot send in that name.",
           ),
+          WireError::new(ErrorCode::ReadOnly, "Stand-in: The room is only read."),
+          WireError::new(ErrorCode::AccountUnavailable, "Stand-in: The account is signed out."),
+          WireError::new(ErrorCode::Unchangeable, "Stand-in: The message is another person's."),
           WireError::new(ErrorCode::Platform, "Stand-in: That message cannot be pinned."),
         ]
       }
@@ -1191,6 +1215,10 @@ fn the_fixtures_hold_every_member_of_every_set() {
     ErrorCode::SpeakerNotAllowed,
     ErrorCode::SpeakerUnnumbered,
     ErrorCode::NotReady,
+    ErrorCode::ReadOnly,
+    ErrorCode::AccountUnavailable,
+    ErrorCode::Unchangeable,
+    ErrorCode::TooLarge,
     ErrorCode::Platform,
     ErrorCode::Gone,
   ] {
@@ -1330,6 +1358,22 @@ fn refusals() -> Vec<bmo_chat::ChatRefusal> {
       speaker: "helper".into(),
     },
     ChatRefusal::NotReady { label: label() },
+    ChatRefusal::ReadOnly {
+      label: label(),
+      detail: "The room is only read.".into(),
+    },
+    ChatRefusal::AccountUnavailable {
+      label: label(),
+      detail: "The account is signed out.".into(),
+    },
+    ChatRefusal::Unchangeable {
+      label: label(),
+      detail: "The message is another person's.".into(),
+    },
+    ChatRefusal::TooLarge {
+      label: label(),
+      detail: "The file is too large.".into(),
+    },
     ChatRefusal::Platform {
       label: label(),
       detail: "That message cannot be pinned.".into(),
@@ -1910,6 +1954,7 @@ enum Took {
   AvatarsChanged(bmo_chat_client::AvatarChange),
   ReactionsChanged(bmo_chat_client::ReactionChange),
   Deleted(bmo_chat_client::Deletion),
+  RoomMoved(bmo_chat_client::RoomMove),
   TypingMarked(bmo_chat_client::TypingMark),
   PresenceChanged(bmo_chat_client::PresenceChange),
   Room(i64, bmo_chat_client::RoomQuery),
@@ -1997,6 +2042,10 @@ impl bmo_chat_client::ChatReceiver for Taker {
 
   async fn deleted(&self, deletion: bmo_chat_client::Deletion) -> Result<(), bmo_chat_client::WireError> {
     self.take(Took::Deleted(deletion))
+  }
+
+  async fn room_moved(&self, moved: bmo_chat_client::RoomMove) -> Result<(), bmo_chat_client::WireError> {
+    self.take(Took::RoomMoved(moved))
   }
 
   async fn typing_marked(
@@ -2128,6 +2177,9 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
   for deletion in on_provider::deletions() {
     link.deleted(deletion).await.unwrap();
   }
+  for moved in on_provider::room_moves() {
+    link.room_moved(moved).await.unwrap();
+  }
   for mark in on_provider::typing_marks() {
     link.typing_marked(mark).await.unwrap();
   }
@@ -2185,6 +2237,7 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
   expected.extend(on_client::avatar_changes().into_iter().map(Took::AvatarsChanged));
   expected.extend(on_client::reaction_changes().into_iter().map(Took::ReactionsChanged));
   expected.extend(on_client::deletions().into_iter().map(Took::Deleted));
+  expected.extend(on_client::room_moves().into_iter().map(Took::RoomMoved));
   expected.extend(on_client::typing_marks().into_iter().map(Took::TypingMarked));
   expected.extend(on_client::presence_changes().into_iter().map(Took::PresenceChanged));
   let asked = on_client::room_queries().swap_remove(0);

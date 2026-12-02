@@ -22,7 +22,7 @@ use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange,
-  ReceiverAccount, ReceiverRoom, RoomQuery, RoomsQuery,
+  ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 
 /// How a wait between two offers of a request is spent. The link counts the time it has waited by the
@@ -395,6 +395,21 @@ impl ChatReceiver for ChatReceiverLink {
     let call = Call::body(&deletion);
     let (_, IgnoredAny) = self.call(Method::POST, "deletions", call).await?;
     Ok(())
+  }
+
+  async fn room_moved(&self, moved: RoomMove) -> Result<(), ChatFailure> {
+    match self.call(Method::POST, "room-moves", Call::body(&moved)).await {
+      Ok((_, IgnoredAny)) => Ok(()),
+      // A receiving side that serves no such route moves no room.
+      Err(LinkFailure::Answered {
+        answer: Some(WireError {
+          code: ErrorCode::NoRoute,
+          ..
+        }),
+        ..
+      }) => Ok(()),
+      Err(failure) => Err(failure.into()),
+    }
   }
 
   async fn typing_marked(&self, mark: TypingMark) -> Result<(), ChatFailure> {
