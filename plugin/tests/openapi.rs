@@ -221,7 +221,7 @@ impl ChatReceiver for Takes {
 async fn every_receiving_side_route_of_the_document_is_served() {
   let router = receiver_router(Arc::new(Takes), TOKEN);
   let routes = routes(Side::Receiver);
-  assert_eq!(routes.len(), 12);
+  assert_eq!(routes.len(), 13);
   for (method, path) in routes {
     let path = path
       .replace("{roomId}", "-100")
@@ -642,6 +642,15 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
   bodies.valid("get", "/rooms", Answer(200), &page);
   bodies.valid("get", "/accounts", Answer(200), &accounts);
   bodies.valid("get", "/accounts/{accountId}", Answer(200), &asked);
+  bodies.valid(
+    "get",
+    "/accounts/{accountId}/own-node",
+    Answer(200),
+    &bmo_chat_client::OwnNode {
+      account_id: 79,
+      node: "desk-pc".into(),
+    },
+  );
   bodies.valid("get", "/rooms/{roomId}", Answer(200), &room(-100, None));
   let full = HandedMessage {
     origin: MessageOrigin::Edit,

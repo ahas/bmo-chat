@@ -9,9 +9,9 @@ use bmo_chat_client::{
   AccountQuery, AccountRoomsQuery, AccountsQuery, AttachedQuery, AvatarChange, AvatarsQuery, ChatAttached,
   ChatAvatar, ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent,
   ChatStartRequest, ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading,
-  ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, Page, PresenceChange,
-  ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery,
-  RoomsQuery, TypingMark, WireError,
+  ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, OwnNode, Page,
+  PresenceChange, ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomMove,
+  RoomQuery, RoomsQuery, TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -668,6 +668,24 @@ fn receiver_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       body: None,
       parts: false,
       answers: vec![(200, json_answer::<ReceiverAccount>(generator))],
+      codes: codes(true, &[ErrorCode::NotFound, ErrorCode::NotReady, ErrorCode::Failed]),
+    },
+    Route {
+      method: "get",
+      path: "/accounts/{accountId}/own-node",
+      id: "getAccountOwnNode",
+      tag: "rooms",
+      summary: "The node a person's own PC stands as, for the asking provider to place a look on for that \
+        person's own sign-in alone, reading nothing of their chats; `not-found` where the receiving side holds no \
+        own PC for the person.",
+      parameters: [
+        vec![key(generator, "accountId", "The person account's number.")],
+        query::<AccountQuery>(generator),
+      ]
+      .concat(),
+      body: None,
+      parts: false,
+      answers: vec![(200, json_answer::<OwnNode>(generator))],
       codes: codes(true, &[ErrorCode::NotFound, ErrorCode::NotReady, ErrorCode::Failed]),
     },
     Route {

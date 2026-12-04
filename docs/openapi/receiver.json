@@ -790,6 +790,23 @@
         ],
         "type": "object"
       },
+      "OwnNode": {
+        "description": "The node a person's own PC stands as, for a provider to place a look on for that person's own sign-in alone,\nreading nothing of their chats (`protocol.md`, \"`GET /accounts/{accountId}/own-node`\").",
+        "properties": {
+          "accountId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "node"
+        ],
+        "type": "object"
+      },
       "PersonPresence": {
         "description": "One person's presence, by their number in the provider's `people` space.",
         "properties": {
@@ -1297,6 +1314,69 @@
           }
         },
         "summary": "Whether the receiving side asks the asking provider to read one person's messenger account, and what of it: its way and the rooms of it to read; `not-found` where it asks for nothing of the account.",
+        "tags": [
+          "rooms"
+        ],
+        "x-codes": [
+          "bad-request",
+          "unauthorized",
+          "not-found",
+          "not-ready",
+          "failed"
+        ]
+      }
+    },
+    "/accounts/{accountId}/own-node": {
+      "get": {
+        "operationId": "getAccountOwnNode",
+        "parameters": [
+          {
+            "description": "The person account's number.",
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "via",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnNode"
+                }
+              }
+            },
+            "description": "Answered."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotReady"
+          }
+        },
+        "summary": "The node a person's own PC stands as, for the asking provider to place a look on for that person's own sign-in alone, reading nothing of their chats; `not-found` where the receiving side holds no own PC for the person.",
         "tags": [
           "rooms"
         ],
