@@ -21,7 +21,7 @@ use crate::parts::Outgoing;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
-  AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, OwnNode, ReactionChange,
   ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 
@@ -470,6 +470,24 @@ impl ChatReceiver for ChatReceiverLink {
     match self.call(Method::GET, &route, call).await {
       Ok((_, account)) => Ok(Some(account)),
       // A receiving side answering `not-found`, or serving no such route, asks nothing of the account.
+      Err(LinkFailure::Answered {
+        answer:
+          Some(WireError {
+            code: ErrorCode::NoRoute | ErrorCode::NotFound,
+            ..
+          }),
+        ..
+      }) => Ok(None),
+      Err(failure) => Err(failure.into()),
+    }
+  }
+
+  async fn own_node(&self, account_id: i64, query: AccountQuery) -> Result<Option<OwnNode>, ChatFailure> {
+    let call = Call::query(&query);
+    let route = format!("accounts/{account_id}/own-node");
+    match self.call(Method::GET, &route, call).await {
+      Ok((_, own)) => Ok(Some(own)),
+      // A receiving side answering `not-found`, or serving no such route, holds no own PC for the person.
       Err(LinkFailure::Answered {
         answer:
           Some(WireError {

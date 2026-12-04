@@ -442,6 +442,16 @@ the provider, and anyone the receiving side asks nothing of, are answered 404 `n
 as null; a receiving side that serves no such route is read the same way, so a provider reads no person's chats
 and goes on reading its own account as before.
 
+### `GET /accounts/{accountId}/own-node`
+
+The node a person's own PC stands as, for the asking provider to place a look on for that person's own sign-in
+alone, where the person set no account on it. The query takes `via`, as `GET /accounts/{accountId}` does. The
+answer is `accountId` and `node`, the one node the receiving side holds as the person's own PC. A provider reads
+nothing of the person's chats through it and hands nothing over under it: it places there only what the person's
+own page holds for them, such as a token a unit acting for that person asks of it. A person the receiving side
+holds no own PC for is answered 404 `not-found`, which the link reads as null; a receiving side that serves no such
+route is read the same way, so a provider places nothing.
+
 ### `PUT /rooms/{roomId}/messages/{messageId}`
 
 A message handed over: said live, changed, or read back from the room's past. The room and the message are

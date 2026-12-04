@@ -12,7 +12,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
   AccountQuery, AccountsQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode,
-  GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin,
+  GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, OwnNode,
   RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery,
   WireError, receiver_router,
 };
@@ -34,6 +34,7 @@ enum Taken {
   Rooms(RoomsQuery),
   Accounts(AccountsQuery),
   Account(i64, AccountQuery),
+  OwnNode(i64, AccountQuery),
 }
 
 /// A hand-over as the stand-in keeps it, read through the provider's own account.
@@ -199,6 +200,15 @@ impl ChatReceiver for Desk {
   ) -> Result<Option<ReceiverAccount>, WireError> {
     self.take(Taken::Account(account_id, query))?;
     Ok(Desk::accounts().into_iter().find(|account| account.account_id == account_id))
+  }
+
+  // Account 79 sets no account here and holds an own PC; no other does.
+  async fn own_node(&self, account_id: i64, query: AccountQuery) -> Result<Option<OwnNode>, WireError> {
+    self.take(Taken::OwnNode(account_id, query))?;
+    Ok((account_id == 79).then(|| OwnNode {
+      account_id,
+      node: "desk-pc".into(),
+    }))
   }
 
   async fn rooms(&self, query: RoomsQuery) -> Result<Vec<ReceiverRoom>, WireError> {
@@ -631,6 +641,34 @@ async fn an_account_the_receiving_side_asks_to_be_read_is_answered_with_its_room
     )
   };
   assert_eq!(desk.taken(), [asked(77), asked(79)]);
+}
+
+// A person's own PC, for a look on their own sign-in alone, is answered where the receiving side holds one, and as
+// none where it holds none (protocol.md, "`GET /accounts/{accountId}/own-node`").
+#[tokio::test]
+async fn a_persons_own_pc_is_answered_where_the_receiving_side_holds_one() {
+  let desk = Arc::new(Desk::default());
+  let router = router(&desk);
+  let (status, answer) = call(&router, "GET", "/accounts/79/own-node?via=stand-in", None).await;
+
+  assert_eq!(
+    (status, answer["accountId"].as_i64(), answer["node"].as_str()),
+    (200, Some(79), Some("desk-pc"))
+  );
+  assert_eq!(
+    call(&router, "GET", "/accounts/80/own-node?via=stand-in", None).await.0,
+    404,
+    "a person the receiving side holds no own PC for is answered as none"
+  );
+  let asked = |account_id| {
+    Taken::OwnNode(
+      account_id,
+      AccountQuery {
+        via: "stand-in".into(),
+      },
+    )
+  };
+  assert_eq!(desk.taken(), [asked(79), asked(80)]);
 }
 
 #[tokio::test]

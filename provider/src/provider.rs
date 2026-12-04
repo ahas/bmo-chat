@@ -20,8 +20,8 @@ use crate::modes::{ChatModeStanding, ChatReadMode, ChatVoice};
 use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountQuery, AccountsQuery, AvatarChange, Deletion, HeldMessage, ReactionChange, ReceiverAccount,
-  ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HeldMessage, OwnNode, ReactionChange,
+  ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 use crate::refusal::ChatRefusal;
 use crate::send::{ChatSendRequest, ChatSendResult};
@@ -118,6 +118,13 @@ pub trait ChatReceiver: Send + Sync {
     _account_id: i64,
     _query: AccountQuery,
   ) -> Result<Option<ReceiverAccount>, ChatFailure> {
+    Ok(None)
+  }
+
+  /// The node a person's own PC stands as, for this provider to place a look on for that person's own sign-in
+  /// alone, reading nothing of their chats: null where the receiving side holds none. The default holds none; the
+  /// link reads a receiving side answering `not-found`, or serving no such route, as holding none.
+  async fn own_node(&self, _account_id: i64, _query: AccountQuery) -> Result<Option<OwnNode>, ChatFailure> {
     Ok(None)
   }
 }

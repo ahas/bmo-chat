@@ -1020,6 +1020,14 @@ macro_rules! fixtures {
         ]
       }
 
+      /// A person's own PC as the stand-in receiving side holds it, for a look on their own sign-in alone.
+      pub fn own_nodes() -> Vec<OwnNode> {
+        vec![OwnNode {
+          account_id: 79,
+          node: "desk-pc".into(),
+        }]
+      }
+
       /// The person accounts whose rooms the stand-in receiving side asks to be read.
       pub fn receiver_accounts() -> Vec<ReceiverAccount> {
         vec![
@@ -1188,6 +1196,7 @@ fn every_receiving_side_body_and_the_error_shape_cross_both_ways() {
     on_provider::receiver_accounts(),
     on_client::receiver_accounts(),
   );
+  crosses("own node", on_provider::own_nodes(), on_client::own_nodes());
   crosses("handover query", on_provider::handover_queries(), on_client::handover_queries());
   crosses("error", on_provider::wire_errors(), on_client::wire_errors());
 }

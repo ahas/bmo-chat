@@ -86,6 +86,15 @@ pub struct ReceiverAccount {
   pub rooms: Vec<ReceiverRoom>,
 }
 
+/// The node a person's own PC stands as, for a provider to place a look on for that person's own sign-in alone,
+/// reading nothing of their chats (`protocol.md`, "`GET /accounts/{accountId}/own-node`").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnNode {
+  pub account_id: i64,
+  pub node: String,
+}
+
 impl ReceiverAccount {
   /// The account as a call is handed it.
   pub fn messenger(&self) -> ChatMessengerAccount {

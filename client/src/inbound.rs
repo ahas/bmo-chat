@@ -25,7 +25,7 @@ use crate::message::{GatheredPatch, HandedMessage, MessageFile};
 use crate::parts::arrived;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, ReactionChange,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, OwnNode, ReactionChange,
   ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 
@@ -122,6 +122,13 @@ pub trait ChatReceiver: Send + Sync {
   ) -> Result<Option<ReceiverAccount>, WireError> {
     Ok(None)
   }
+
+  /// The node a person's own PC stands as, for the provider `via` to place a look on for that person's own sign-in
+  /// alone, reading nothing of their chats: null where the receiving side holds no own PC for the person. The
+  /// default holds none.
+  async fn own_node(&self, _account_id: i64, _query: AccountQuery) -> Result<Option<OwnNode>, WireError> {
+    Ok(None)
+  }
 }
 
 /// The receiving-side routes over `receiver`, each answering only a request that carries `token` as its
@@ -138,6 +145,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
     .route("/rooms/{room_id}", get(room))
     .route("/accounts", get(accounts))
     .route("/accounts/{account_id}", get(account))
+    .route("/accounts/{account_id}/own-node", get(own_node))
     .route("/rooms/{room_id}/messages/{message_id}", put(hand_over).patch(gathered))
     .route("/avatar-changes", post(avatars_changed))
     .route("/reaction-changes", post(reactions_changed))
@@ -298,6 +306,25 @@ async fn account(
   })?;
 
   Ok(Json(account))
+}
+
+async fn own_node(
+  State(served): State<Served>,
+  method: Method,
+  uri: Uri,
+  path: Result<Path<i64>, PathRejection>,
+  asked: Result<Query<AccountQuery>, QueryRejection>,
+) -> Answered<OwnNode> {
+  let account_id = keys(&method, &uri, path)?;
+  let own = served.receiver.own_node(account_id, query(asked)?).await?;
+  let own = own.ok_or_else(|| {
+    Answer(WireError::new(
+      ErrorCode::NotFound,
+      format!("No own PC is held for account {account_id}."),
+    ))
+  })?;
+
+  Ok(Json(own))
 }
 
 /// A message handed over, its body JSON or multipart; answered as held, its files withheld. The query may

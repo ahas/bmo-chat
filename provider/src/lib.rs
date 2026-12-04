@@ -57,7 +57,7 @@ pub use presence::{
 pub use provider::{ChatFailure, ChatProvider, ChatReceiver};
 pub use receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, MessageStamp,
-  NumberSpan, PersonReactions, ReactionChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery,
+  NumberSpan, OwnNode, PersonReactions, ReactionChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery,
   RoomsQuery,
 };
 pub use refusal::{ChatRefusal, MissedPicture, MissedPictureReason};
