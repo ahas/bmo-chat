@@ -49,6 +49,8 @@ pub enum ErrorCode {
   SpeakerUnnumbered,
   /// Refused: the room is read and takes no words in the voice the send names.
   ReadOnly,
+  /// Refused: the call is for a person and names no account of theirs.
+  AccountRequired,
   /// Refused: the account the call is for cannot be spoken in now.
   AccountUnavailable,
   /// Refused: the message is not one the provider changes in the voice the call names.
@@ -72,6 +74,7 @@ impl ErrorCode {
       | Self::NoPictureSent
       | Self::SpeakerUnnumbered
       | Self::ReadOnly
+      | Self::AccountRequired
       | Self::AccountUnavailable
       | Self::Unchangeable
       | Self::Platform => 422,

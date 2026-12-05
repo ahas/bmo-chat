@@ -343,6 +343,7 @@ const SEND_REFUSALS: &[ErrorCode] = &[
   ErrorCode::NoPictureSent,
   ErrorCode::SpeakerUnnumbered,
   ErrorCode::ReadOnly,
+  ErrorCode::AccountRequired,
   ErrorCode::AccountUnavailable,
   ErrorCode::Unchangeable,
   ErrorCode::TooLarge,

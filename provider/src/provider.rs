@@ -307,6 +307,18 @@ pub trait ChatProvider: Send + Sync {
     false
   }
 
+  /// The refusal of a send in a person's voice that names no account of theirs, neither `accountId` nor a
+  /// messenger account, so that no person's account stands in for it; null for every other send.
+  fn unnamed(&self, request: &ChatSendRequest) -> Option<ChatRefusal> {
+    let persons = matches!(request.mode, Some(ChatVoice::HumanReader | ChatVoice::HumanAvatar));
+    (persons && request.account_id.is_none() && request.messenger_account.is_none()).then(|| {
+      ChatRefusal::AccountRequired {
+        label: self.label().to_owned(),
+        detail: "a send in a person's voice names no account of theirs.".to_owned(),
+      }
+    })
+  }
+
   /// The refusal of a call that hands a person's messenger account to a provider that attaches none; null where
   /// the call hands none or the provider attaches people's accounts.
   fn unattached(&self, messenger: Option<&ChatMessengerAccount>) -> Option<ChatRefusal> {

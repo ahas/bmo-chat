@@ -130,6 +130,7 @@ macro_rules! fixtures {
             mode: Some(ChatVoice::HumanReader),
             tag: Some("album-1".into()),
             reply_to_message_id: Some(43),
+            account_id: Some(78),
             ..ChatSendRequest::new(
               -100,
               ChatSend::Album {
@@ -1083,6 +1084,7 @@ macro_rules! fixtures {
             "Stand-in has no number for helper, so it cannot send in that name.",
           ),
           WireError::new(ErrorCode::ReadOnly, "Stand-in: The room is only read."),
+          WireError::new(ErrorCode::AccountRequired, "Stand-in: The send names no account."),
           WireError::new(ErrorCode::AccountUnavailable, "Stand-in: The account is signed out."),
           WireError::new(ErrorCode::Unchangeable, "Stand-in: The message is another person's."),
           WireError::new(ErrorCode::Platform, "Stand-in: That message cannot be pinned."),
@@ -1225,6 +1227,7 @@ fn the_fixtures_hold_every_member_of_every_set() {
     ErrorCode::SpeakerUnnumbered,
     ErrorCode::NotReady,
     ErrorCode::ReadOnly,
+    ErrorCode::AccountRequired,
     ErrorCode::AccountUnavailable,
     ErrorCode::Unchangeable,
     ErrorCode::TooLarge,
@@ -1370,6 +1373,10 @@ fn refusals() -> Vec<bmo_chat::ChatRefusal> {
     ChatRefusal::ReadOnly {
       label: label(),
       detail: "The room is only read.".into(),
+    },
+    ChatRefusal::AccountRequired {
+      label: label(),
+      detail: "The send names no account.".into(),
     },
     ChatRefusal::AccountUnavailable {
       label: label(),

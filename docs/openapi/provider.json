@@ -1,6 +1,16 @@
 {
   "components": {
     "responses": {
+      "AccountRequired": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`account-required`: refused: the call is for a person and names no account of theirs; the sentence says which call."
+      },
       "AccountUnavailable": {
         "content": {
           "application/json": {
@@ -1720,6 +1730,11 @@
             "type": "string"
           },
           {
+            "const": "account-required",
+            "description": "Refused: the call is for a person and names no account of theirs.",
+            "type": "string"
+          },
+          {
             "const": "account-unavailable",
             "description": "Refused: the account the call is for cannot be spoken in now.",
             "type": "string"
@@ -3176,7 +3191,7 @@
                 }
               }
             },
-            "description": "- `unsupported-capability`: refused: the provider does not declare the capability the call needs.\n- `no-picture-sent`: refused: none of the pictures of the send went; the sentence names each with why.\n- `speaker-unnumbered`: refused: the provider has no number in the room for the speaker the send names.\n- `read-only`: refused: the room is read and takes no words in the voice the send names; the sentence says why.\n- `account-unavailable`: refused: the account the call is for cannot be spoken in now; the sentence says why.\n- `unchangeable`: refused: the message is not one the provider changes in the voice the call names; the sentence says why.\n- `platform`: refused by the platform; the sentence is the provider's own English reason."
+            "description": "- `unsupported-capability`: refused: the provider does not declare the capability the call needs.\n- `no-picture-sent`: refused: none of the pictures of the send went; the sentence names each with why.\n- `speaker-unnumbered`: refused: the provider has no number in the room for the speaker the send names.\n- `read-only`: refused: the room is read and takes no words in the voice the send names; the sentence says why.\n- `account-required`: refused: the call is for a person and names no account of theirs; the sentence says which call.\n- `account-unavailable`: refused: the account the call is for cannot be spoken in now; the sentence says why.\n- `unchangeable`: refused: the message is not one the provider changes in the voice the call names; the sentence says why.\n- `platform`: refused by the platform; the sentence is the provider's own English reason."
           },
           "500": {
             "$ref": "#/components/responses/Failed"
@@ -3198,6 +3213,7 @@
           "no-picture-sent",
           "speaker-unnumbered",
           "read-only",
+          "account-required",
           "account-unavailable",
           "unchangeable",
           "too-large",

@@ -33,6 +33,9 @@ pub enum ChatRefusal {
   NotReady { label: String },
   /// The room is read and takes no words in the voice the send names; the provider's own English reason.
   ReadOnly { label: String, detail: String },
+  /// The call is for a person and names no account of theirs, so it would act in another's; the provider's own
+  /// English reason.
+  AccountRequired { label: String, detail: String },
   /// The account the call is for cannot be spoken in now: it is signed out, attached nowhere or out of reach;
   /// the provider's own English reason.
   AccountUnavailable { label: String, detail: String },
@@ -58,6 +61,7 @@ impl ChatRefusal {
       | Self::SpeakerUnnumbered { label, .. }
       | Self::NotReady { label }
       | Self::ReadOnly { label, .. }
+      | Self::AccountRequired { label, .. }
       | Self::AccountUnavailable { label, .. }
       | Self::Unchangeable { label, .. }
       | Self::TooLarge { label, .. }
@@ -75,6 +79,7 @@ impl ChatRefusal {
       Self::SpeakerUnnumbered { .. } => ErrorCode::SpeakerUnnumbered,
       Self::NotReady { .. } => ErrorCode::NotReady,
       Self::ReadOnly { .. } => ErrorCode::ReadOnly,
+      Self::AccountRequired { .. } => ErrorCode::AccountRequired,
       Self::AccountUnavailable { .. } => ErrorCode::AccountUnavailable,
       Self::Unchangeable { .. } => ErrorCode::Unchangeable,
       Self::TooLarge { .. } => ErrorCode::TooLarge,
@@ -105,6 +110,7 @@ impl fmt::Display for ChatRefusal {
       }
       Self::NotReady { label } => write!(f, "{label} is not ready yet."),
       Self::ReadOnly { label, detail }
+      | Self::AccountRequired { label, detail }
       | Self::AccountUnavailable { label, detail }
       | Self::Unchangeable { label, detail }
       | Self::TooLarge { label, detail }

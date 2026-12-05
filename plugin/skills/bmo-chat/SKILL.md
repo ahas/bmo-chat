@@ -67,6 +67,8 @@ A tool error's text is JSON: `status`, `code` and `error`, the provider's Englis
 
 - `unsupported-capability`: the provider does not declare what the call needs; read `can` again.
 - `not-ready` (503): the provider is up but not ready; ask `chat_health` why, and try again later.
+- `account-required`: the call is for a person and names no account of theirs; name their `accountId`, since no
+  other account, the owner's among them, stands in for it.
 - `read-only`, `account-unavailable`, `unchangeable`, `too-large`: the room, the account, the message or the file
   is one the provider does not send through, change or carry. Do not offer it again as it is.
 - `platform`, `gone`, `unavailable`: the platform refused, or no longer has the message or

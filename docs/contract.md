@@ -87,7 +87,7 @@ A read mode is one way a provider's rooms are read. It is two axes and a standin
 | Value | Meaning |
 |---|---|
 | `bot-account` | the platform's official bot interface |
-| `human-reader` | a person's account, read only; a send in the owner's own words goes out in it |
+| `human-reader` | a person's account, read only; a send in that person's own words goes out in it |
 | `human-avatar` | a person's account, answered in behind a prefix the caller supplies |
 | `own-account` | an ordinary account of the provider's own, held by no person |
 | `direct` | no platform: the owner typing into the machine |
@@ -245,19 +245,30 @@ room is a user is the receiving side's question, not the provider's.
 
 A provider may speak through more than one account on its platform, one for each person it answers for. A
 send, a start, a listing of rooms and a listing of contacts may therefore name `accountId`: the account the call is for, as the
-number the caller knows that account by. The base never reads it and keeps no list of accounts; which of its
-platform's accounts a number stands for, and how it learns that, is the provider's own.
+number the caller knows that account by. The base reads only whether a call names one, and keeps no list of
+accounts; which of its platform's accounts a number stands for, and how it learns that, is the provider's own.
 
-- Left out or null, the call is for the provider's own account, the one it holds where it holds no other.
-- A provider that holds its own account alone takes every call as for that account, whichever it names.
-- A provider that holds an account for each person acts in the account named and never in another. Where it
-  cannot act for that account, a send or a start is refused `account-unavailable` with its own reason, and a listing of
-  rooms or of contacts fails rather than answer another account's.
+- Left out or null, the call is for the provider's own account, the one no person holds, and for nothing else:
+  a send in a bot voice (`bot-account`, `own-account`), a start or a listing the provider's own account can
+  answer. No person's account, the owner's among them, stands in for a call that names none.
+- A call for a person names that person's account. A send in a person's voice (`human-reader`, `human-avatar`)
+  that names neither `accountId` nor `messengerAccount` is refused `account-required` by the base without the
+  provider being asked. Any other call naming none that the provider could answer only in a person's account, a
+  send into a room only a person's account speaks in, a start only a person's account makes, or a listing of a
+  person's rooms or contacts, is refused `account-required` by the provider, a listing failing with it.
+- A provider acts in the account named and never in another, its own among them. Where it cannot act for that
+  account, a send or a start is refused `account-unavailable` with its own reason, and a listing of rooms or of
+  contacts fails rather than answer another account's.
+- A provider that holds its own account alone takes every call in its own voice as for that account, whichever
+  account it names.
 
 A call that acts in a person's own account may also carry `messengerAccount`, the person's messenger account on
 the provider as they set it: `mode` `own`, their own sign-in, with `handle` naming it where the platform shows
 one, or `node`, the account already signed in on one of their nodes, with `node` naming that node. The caller
-hands it only where the person set one, so a call for a person who set none is the call it was before.
+hands it only where the person set one. A provider that attaches people's own accounts acts in a person's
+account only through it: a call for a person that names `accountId` alone, the person having set no messenger
+account on the provider, is refused `account-unavailable`, never answered in the provider's own account or in
+another person's.
 
 - A provider that attaches a person's own account says so (`attaches_people`). It acts through the messenger
   account handed and never through another way of the same person: the account signed in on the node named, or

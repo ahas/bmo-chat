@@ -154,6 +154,9 @@ async fn send(
   if let Some(refusal) = provider.undeclared(request.send.kind().into()) {
     return Err(refusal.into());
   }
+  if let Some(refusal) = provider.unnamed(&request) {
+    return Err(refusal.into());
+  }
   if let Some(refusal) = provider.unattached(request.messenger_account.as_ref()) {
     return Err(refusal.into());
   }

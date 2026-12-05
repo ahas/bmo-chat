@@ -792,6 +792,32 @@ async fn the_contacts_of_the_account_are_refused_where_undeclared_and_paged_by_n
 }
 
 #[tokio::test]
+async fn a_send_in_a_persons_voice_naming_no_account_is_refused_before_the_provider_is_asked() {
+  let desk = Desk::new(&[ChatCapability::Text]);
+  desk.attaching();
+  let router = router(&desk);
+  let refused = json!({
+    "code": "account-required",
+    "error": "Platform: a send in a person's voice names no account of theirs."
+  });
+  for voice in ["human-reader", "human-avatar"] {
+    let send = json!({ "kind": "text", "roomId": ROOM, "fields": { "text": "hi" }, "mode": voice });
+    assert_eq!(call(&router, "POST", "/sends", Some(send)).await, (422, refused.clone()), "{voice}");
+  }
+  assert_eq!(desk.asked(), Vec::<String>::new());
+
+  let named = json!({ "kind": "text", "roomId": ROOM, "fields": { "text": "hi" }, "mode": "human-reader",
+    "accountId": 77 });
+  let through = json!({ "kind": "text", "roomId": ROOM, "fields": { "text": "hi" }, "mode": "human-avatar",
+    "messengerAccount": { "mode": "node", "node": "node-a" } });
+  let own = json!({ "kind": "text", "roomId": ROOM, "fields": { "text": "hi" }, "mode": "bot-account" });
+  for send in [named, through, own] {
+    assert_eq!(call(&router, "POST", "/sends", Some(send.clone())).await.0, 201, "{send}");
+  }
+  assert_eq!(desk.asked(), vec![format!("send Text to {ROOM}"); 3]);
+}
+
+#[tokio::test]
 async fn a_call_handing_a_persons_messenger_account_is_refused_where_the_provider_attaches_none() {
   let desk = Desk::new(&[
     ChatCapability::Text,

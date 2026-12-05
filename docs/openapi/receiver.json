@@ -1,6 +1,16 @@
 {
   "components": {
     "responses": {
+      "AccountRequired": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/WireError"
+            }
+          }
+        },
+        "description": "`account-required`: refused: the call is for a person and names no account of theirs; the sentence says which call."
+      },
       "AccountUnavailable": {
         "content": {
           "application/json": {
@@ -461,6 +471,11 @@
           {
             "const": "read-only",
             "description": "Refused: the room is read and takes no words in the voice the send names.",
+            "type": "string"
+          },
+          {
+            "const": "account-required",
+            "description": "Refused: the call is for a person and names no account of theirs.",
             "type": "string"
           },
           {

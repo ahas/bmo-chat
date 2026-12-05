@@ -130,6 +130,7 @@ key crosses.
 | 422 | `speaker-unnumbered` | the provider has no number in the room for the speaker the send names |
 | 413 | `too-large` | a file of the send is larger than the provider carries; the sentence says why |
 | 422 | `read-only` | the room is read and takes no words in the voice the send names; the sentence says why |
+| 422 | `account-required` | the call is for a person and names no account of theirs; the sentence says which call |
 | 422 | `account-unavailable` | the account the call is for cannot be spoken in now; the sentence says why |
 | 422 | `unchangeable` | the message is not one the provider changes in the voice the call names; the sentence says why |
 | 422 | `platform` | the platform refused, for the provider's own English reason |
@@ -219,8 +220,9 @@ missed picture's `reason` is an object with `code`, `message` (the English sente
 `detail`.
 
 A send the provider does not perform is answered with a refusal (see Refusals). A send of a kind the provider
-does not declare is refused `unsupported-capability` by the base before the provider is asked. A provider that
-fails while sending answers 500 `failed`.
+does not declare is refused `unsupported-capability` by the base before the provider is asked, and so is a send
+in a person's voice (`human-reader`, `human-avatar`) that names neither `accountId` nor `messengerAccount`,
+refused `account-required`. A provider that fails while sending answers 500 `failed`.
 
 ### `GET /rooms`
 
