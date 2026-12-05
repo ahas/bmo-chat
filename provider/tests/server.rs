@@ -251,6 +251,30 @@ impl ChatProvider for Desk {
       contact(30, "Thirty", ChatContactKind::Bot, None),
     ])
   }
+  /// The people whose name holds the one searched for, among one person and one bot.
+  async fn people(
+    &self,
+    account_id: Option<i64>,
+    _messenger: Option<&ChatMessengerAccount>,
+    name: &str,
+  ) -> Result<Vec<ChatContact>, ChatFailure> {
+    self.ask(format!("people named {name} for {account_id:?}"))?;
+    let contact = |id, name: &str, kind, room_id| ChatContact {
+      id,
+      name: name.into(),
+      kind,
+      room_id,
+    };
+    Ok(
+      [
+        contact(7, "Seven Person", ChatContactKind::Person, None),
+        contact(8, "Seven Bot", ChatContactKind::Bot, Some(80)),
+      ]
+      .into_iter()
+      .filter(|found| found.name.contains(name))
+      .collect(),
+    )
+  }
   /// A one-to-one with contact 5 is started as room 5; one with the owner comes to the room it already has;
   /// contact 66 is one the platform will not start with, and any other is unknown. A group is room -300.
   async fn start_chat(&self, request: ChatStartRequest) -> Result<ChatStartResult, ChatFailure> {
@@ -1193,4 +1217,37 @@ async fn a_kept_picture_is_answered_as_its_bytes_and_a_missing_one_as_not_found(
     (500, failed.clone())
   );
   assert_eq!(call(&router, "GET", "/avatars", None).await, (500, failed));
+}
+
+#[tokio::test]
+async fn people_are_found_by_name_where_declared_and_a_blank_name_or_an_undeclared_search_asks_nothing() {
+  let undeclared = Desk::new(&[ChatCapability::ContactList]);
+  let (status, answer) = call(&router(&undeclared), "GET", "/people?name=Seven", None).await;
+  assert_eq!((status, &answer["code"]), (422, &json!("unsupported-capability")), "{answer}");
+  assert_eq!(undeclared.asked(), Vec::<String>::new());
+
+  let desk = Desk::new(&[ChatCapability::FindPeople]);
+  let router = router(&desk);
+  let (status, answer) = call(&router, "GET", "/people?name=%20", None).await;
+  assert_eq!((status, &answer["code"]), (400, &json!("bad-request")), "{answer}");
+  let (status, answer) = call(&router, "GET", "/people?accountId=77&name=%20Seven%20", None).await;
+  assert_eq!(status, 200, "{answer}");
+  assert_eq!(
+    answer,
+    json!({
+      "items": [
+        { "id": 7, "name": "Seven Person", "kind": "person", "roomId": null },
+        { "id": 8, "name": "Seven Bot", "kind": "bot", "roomId": 80 },
+      ],
+      "more": false,
+    })
+  );
+  assert_eq!(
+    call(&router, "GET", "/people?name=Nobody", None).await,
+    (200, json!({ "items": [], "more": false }))
+  );
+  assert_eq!(
+    desk.asked(),
+    vec!["people named Seven for Some(77)".to_owned(), "people named Nobody for None".to_owned()]
+  );
 }

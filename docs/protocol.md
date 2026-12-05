@@ -155,6 +155,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/rooms` | 200, a page of the rooms the provider's account is in |
 | `POST` | `/rooms` | 201, the room a conversation started came to |
 | `GET` | `/contacts` | 200, a page of the contacts of the provider's account |
+| `GET` | `/people` | 200, the people the platform offers under a name |
 | `GET` | `/attached-person` | 200, the person number of the account a person's messenger account attaches as |
 | `GET` | `/rooms/{roomId}` | 200, what the provider knows of a room |
 | `GET` | `/rooms/{roomId}/members` | 200, the members of a room |
@@ -167,7 +168,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/people/{personId}/avatar` | 200, a person's kept picture as its bytes |
 
 The declaration, health, dialect and avatar routes answer whatever state the provider is in. The others
-(sends, the rooms, a start, the contacts, a room, a room's members, a person's private room and a message's files) answer 503 `not-ready`
+(sends, the rooms, a start, the contacts, a search for people, a room, a room's members, a person's private room and a message's files) answer 503 `not-ready`
 while the provider's health is not ready, without asking the provider.
 
 ### `GET /declaration`
@@ -274,6 +275,15 @@ after `after`, and at most `limit` of them, each:
 `more` says whether contacts stand past the last one, and the next page is asked with its `id` as `after`. A
 provider that does not declare `contactList` is refused `unsupported-capability` by the base before the provider
 is asked.
+
+### `GET /people`
+
+The people the platform offers under a name (`contract.md`, "Finding people by name"). The query takes `name`
+(string, not blank: the name searched for), and optionally `accountId` and the person's messenger account, as
+`GET /contacts` takes them. The answer is a page whose `items` are contacts, in the shape `GET /contacts` answers
+them, all of them at once, so `more` is false; an empty page found nobody. A blank name is answered 400
+`bad-request`, and a provider that does not declare `findPeople` is refused `unsupported-capability` by the base
+before the provider is asked.
 
 ### `GET /attached-person`
 

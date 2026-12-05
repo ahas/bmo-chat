@@ -557,6 +557,20 @@ macro_rules! fixtures {
         ]
       }
 
+      /// The searches for people by name, the last for an account through a person's messenger account.
+      pub fn people_queries() -> Vec<PeopleQuery> {
+        vec![
+          PeopleQuery::named("Someone"),
+          PeopleQuery {
+            name: "Someone Else".into(),
+            account_id: Some(77),
+            messenger_mode: Some(ChatAccountWay::Node),
+            messenger_handle: None,
+            messenger_node: Some("node-a".into()),
+          },
+        ]
+      }
+
       /// The queries asking whose account a person's messenger account attaches as, and below, the answer to
       /// each in the same order: a node's account the provider tells, and a sign-in it cannot.
       pub fn attached_queries() -> Vec<AttachedQuery> {
@@ -1167,6 +1181,7 @@ fn every_room_private_room_and_dialect_body_crosses_both_ways() {
   crosses("account rooms page", on_provider::account_room_pages(), on_client::account_room_pages());
   crosses("contact", on_provider::contacts(), on_client::contacts());
   crosses("contacts query", on_provider::contact_queries(), on_client::contact_queries());
+  crosses("people query", on_provider::people_queries(), on_client::people_queries());
   crosses("contacts page", on_provider::contact_pages(), on_client::contact_pages());
   crosses("attached query", on_provider::attached_queries(), on_client::attached_queries());
   crosses("attached", on_provider::attached(), on_client::attached());

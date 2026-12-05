@@ -229,6 +229,19 @@ pub trait ChatProvider: Send + Sync {
     self.contacts(account_id).await
   }
 
+  /// The people the platform offers under `name`, found for the account named, or for the provider's own where
+  /// none is, through the person's messenger account the call hands, where it hands one (`contract.md`, "Finding
+  /// people by name"). Each is a contact a one-to-one start takes. The base asks only a provider that declares
+  /// `findPeople`, with a name that is not blank; one that supplies no search of its own finds nobody.
+  async fn people(
+    &self,
+    _account_id: Option<i64>,
+    _messenger: Option<&ChatMessengerAccount>,
+    _name: &str,
+  ) -> Result<Vec<ChatContact>, ChatFailure> {
+    Ok(Vec::new())
+  }
+
   /// The person number the account `messenger` attaches as stands under in the provider's `people` space, read from
   /// what that account says of itself, for the account `account_id` names (`contract.md`, "The account a call is
   /// for"). The base asks it only of a provider that attaches people's accounts; one that supplies no answer of its

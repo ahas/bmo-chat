@@ -121,7 +121,7 @@ whether an answer to that message can be pinned to it.
 `ChatVerb` names the twelve kinds of send: `text`, `photo`, `album`, `document`, `audio`, `voice`, `sticker`,
 `reaction`, `pin`, `typing`, `edit`, `delete`.
 
-`ChatCapability` is the twelve kinds plus eleven answers that are not sends:
+`ChatCapability` is the twelve kinds plus twelve answers that are not sends:
 
 | Capability | Meaning |
 |---|---|
@@ -134,10 +134,11 @@ whether an answer to that message can be pinned to it.
 | `memberList` | the provider can list the members of a room |
 | `startChat` | the provider can start a one-to-one with a contact of its account |
 | `startGroup` | the provider can start a room of several contacts of its account, under a title |
+| `findPeople` | the provider can find people on its platform by name, beyond the contacts of its account (see "Finding people by name") |
 | `peopleTyping` | the provider tells when a person is writing in a room (see "Typing and presence") |
 | `presence` | the provider tells whether a person is reachable (see "Typing and presence") |
 
-The full capability set is all twenty-three, taken from the type itself, so a reader handed a capability's name
+The full capability set is all twenty-four, taken from the type itself, so a reader handed a capability's name
 checks it against that set and keeps no list of its own. A provider declares the capabilities it has as `can`.
 A send of a kind it does not declare is refused (see Refusals).
 
@@ -341,6 +342,19 @@ a call is for"); what its platform counts as a contact is the provider's own. Ea
 The base pages the list in ascending order of contact number and asks only a provider that declares
 `contactList`; one that does not is refused `unsupported-capability` without being asked. As with a listed room,
 whether the receiving side holds a contact's `roomId` is the receiving side's to mark, never the provider's.
+
+### Finding people by name
+
+A provider that declares `findPeople` finds people on its platform by a name, as a person would type it into the
+platform's own search, so a person can start a one-to-one with somebody who is none of the account's listed
+contacts. A search may name the account it is for and the person's messenger account it goes through, as a listing
+of contacts does (see "The account a call is for"). It answers the people the platform offers under the name,
+each a `ChatContact` as a listing of contacts answers it, numbered in the provider's `people` space so that a
+one-to-one start names it by its `id`; what the platform counts as a match, and how long a search may take, are
+the provider's own. A name may fit several people, and all of them are answered, for the person to choose one; a
+search that finds nobody is answered with none, and starts nothing. A blank name is no search, and the base
+answers it `bad-request`; the base asks only a provider that declares `findPeople`, and one that does not is
+refused `unsupported-capability` without being asked.
 
 ### The members of a room
 

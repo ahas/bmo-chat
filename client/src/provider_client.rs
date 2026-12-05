@@ -16,7 +16,9 @@ use crate::bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
   ProviderPrivateRoom, ProviderRoom,
 };
-use crate::contacts::{AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ContactsQuery};
+use crate::contacts::{
+  AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ContactsQuery, PeopleQuery,
+};
 use crate::declaration::ChatDeclaration;
 use crate::error::{ErrorCode, WireError};
 use crate::file_body::read_with_parts;
@@ -185,6 +187,14 @@ impl ChatProviderClient {
   /// `unsupported-capability`.
   pub async fn contacts(&self, query: &ContactsQuery) -> Result<Page<ChatContact>, ClientFailure> {
     self.get_with("contacts", query).await
+  }
+
+  /// `GET /people`: the people the platform offers under the query's name, found for the account the query
+  /// names or for the provider's own, whole, each a contact a one-to-one start takes; an empty page found nobody.
+  /// A provider that does not declare `findPeople` comes back as `ClientFailure::Answered` with
+  /// `unsupported-capability`.
+  pub async fn people(&self, query: &PeopleQuery) -> Result<Page<ChatContact>, ClientFailure> {
+    self.get_with("people", query).await
   }
 
   /// `GET /attached-person`: the person number of the account the query's messenger account attaches as, or null

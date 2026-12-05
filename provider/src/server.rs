@@ -23,7 +23,7 @@ use crate::bodies::{
 };
 use crate::capability::ChatCapability;
 use crate::contacts::{
-  AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ChatStartResult, ContactsQuery,
+  AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ChatStartResult, ContactsQuery, PeopleQuery,
 };
 use crate::declaration::ChatDeclaration;
 use crate::error::{ErrorCode, WireError};
@@ -48,6 +48,7 @@ pub fn provider_router(provider: Arc<dyn ChatProvider>, token: impl Into<String>
     .route("/sends", post(send))
     .route("/rooms", get(account_rooms).post(start_chat))
     .route("/contacts", get(contacts))
+    .route("/people", get(people))
     .route("/attached-person", get(attached_person))
     .route("/rooms/{room_id}", get(room))
     .route("/rooms/{room_id}/members", get(members))
@@ -232,6 +233,32 @@ async fn contacts(
     return Err(refusal.into());
   }
   Ok(Json(asked.page(provider.contacts_through(asked.account_id, messenger.as_ref()).await?)))
+}
+
+/// The people the platform offers under the query's name, found for the account the query names or for the
+/// provider's own, answered whole as one page; refused where the provider does not declare `findPeople`, and a
+/// blank name is a bad request.
+async fn people(
+  State(served): State<Served>,
+  asked: Result<Query<PeopleQuery>, QueryRejection>,
+) -> Answered<Page<ChatContact>> {
+  let asked = query(asked)?;
+  let name = asked.name.trim();
+  if name.is_empty() {
+    return Err(WireError::new(ErrorCode::BadRequest, "A search for people names no one to find."));
+  }
+  let provider = ready(&served)?;
+  if let Some(refusal) = provider.undeclared(ChatCapability::FindPeople) {
+    return Err(refusal.into());
+  }
+  let messenger = asked.messenger_account().map_err(|why| {
+    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
+  })?;
+  if let Some(refusal) = provider.unattached(messenger.as_ref()) {
+    return Err(refusal.into());
+  }
+  let items = provider.people(asked.account_id, messenger.as_ref(), name).await?;
+  Ok(Json(Page { items, more: false }))
 }
 
 /// The person number of the account the query's messenger account attaches as, or null where the provider cannot

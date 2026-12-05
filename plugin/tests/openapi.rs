@@ -20,7 +20,7 @@ use bmo_chat_client::{
   ChatProviderClient, ChatReach, ChatReadMode, ChatReceiver, ChatSend, ChatSendRequest, ChatSent,
   ChatStart, ChatStartRequest, ChatSticker, ChatVoice, ContactsQuery, DialectCheck, DialectChecked,
   DialectRead, DialectReading, ErrorCode, FileItem, GatheredPatch, HandedMessage, HeldMessage,
-  InboundChatContext, MessageFile, MessageOrigin, MissedPicture, MissedPictureReason, Page,
+  InboundChatContext, MessageFile, MessageOrigin, MissedPicture, MissedPictureReason, Page, PeopleQuery,
   ProviderPrivateRoom, ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery,
   StickerItem, WireError, receiver_router,
 };
@@ -129,6 +129,7 @@ async fn the_provider_routes_are_exactly_those_the_client_calls() {
       .await
       .err(),
     client.contacts(&ContactsQuery::default()).await.err(),
+    client.people(&PeopleQuery::named("A person")).await.err(),
     client.room(-100).await.err(),
     client.members(-100).await.err(),
     client.private_room(42).await.err(),
@@ -551,6 +552,11 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_provide
       more: true,
     };
     bodies.valid("get", "/contacts", Answer(200), &contacts);
+    let found = Page {
+      more: false,
+      ..contacts
+    };
+    bodies.valid("get", "/people", Answer(200), &found);
   }
   for person_id in [Some(42), None] {
     bodies.valid("get", "/attached-person", Answer(200), &ChatAttached { person_id });
@@ -879,6 +885,16 @@ fn the_queries_and_keys_state_their_parameters() {
     ]
   );
   assert_eq!(
+    names(&provider, "/people"),
+    [
+      owned("accountId", "query", false),
+      owned("messengerHandle", "query", false),
+      owned("messengerMode", "query", false),
+      owned("messengerNode", "query", false),
+      owned("name", "query", true)
+    ]
+  );
+  assert_eq!(
     names(&provider, "/attached-person"),
     [
       owned("accountId", "query", false),
@@ -997,6 +1013,7 @@ fn every_refusal_and_the_wait_are_answered_at_their_status_in_the_error_shape() 
       ],
     ),
     ("get", "/contacts", &[("422", &["unsupported-capability"]), ("503", &["not-ready"])]),
+    ("get", "/people", &[("422", &["unsupported-capability"]), ("503", &["not-ready"])]),
     ("get", "/attached-person", &[("422", &["platform"]), ("503", &["not-ready"])]),
     (
       "get",

@@ -23,7 +23,7 @@ pub enum ChatVerb {
   Delete,
 }
 
-/// What a provider can do: the twelve verbs, and eleven answers that are not verbs.
+/// What a provider can do: the twelve verbs, and twelve answers that are not verbs.
 #[derive(
   Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, VariantArray,
 )]
@@ -59,6 +59,8 @@ pub enum ChatCapability {
   StartChat,
   /// The provider can start a room of several contacts of its account, under a title.
   StartGroup,
+  /// The provider can find people on its platform by name, beyond the contacts of its account.
+  FindPeople,
   /// The provider tells when a person is writing in a room.
   PeopleTyping,
   /// The provider tells whether a person is reachable.
@@ -98,6 +100,7 @@ impl ChatCapability {
       Self::MemberList => "list the members of a room",
       Self::StartChat => "start a conversation with a contact",
       Self::StartGroup => "start a group conversation",
+      Self::FindPeople => "find people by name",
       Self::PeopleTyping => "tell who is typing in a room",
       Self::Presence => "tell who is online",
     }

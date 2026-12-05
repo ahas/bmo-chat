@@ -50,6 +50,52 @@ pub struct ContactsQuery {
   pub messenger_node: Option<String>,
 }
 
+/// The query of `GET /people`: the people the platform offers under `name`, found for the account `accountId`
+/// names, or for the provider's own where it names none, through the person's messenger account where the
+/// person set one.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PeopleQuery {
+  /// The name searched for, as a person would type it; not blank.
+  pub name: String,
+  /// The account the search is for.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub account_id: Option<i64>,
+  /// The way of the person's messenger account the search goes through, where the person set one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_mode: Option<ChatAccountWay>,
+  /// The handle of that account, where it is the person's own sign-in and names one.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_handle: Option<String>,
+  /// The node that account is signed in on, where it is read through a node.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub messenger_node: Option<String>,
+}
+
+impl PeopleQuery {
+  /// A search for `name` for the provider's own account.
+  pub fn named(name: impl Into<String>) -> Self {
+    Self {
+      name: name.into(),
+      ..Self::default()
+    }
+  }
+
+  /// The search's query carrying a person's messenger account, its members laid flat as a query takes them.
+  pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
+    self.messenger_mode = account.map(|account| account.mode);
+    self.messenger_handle = account.and_then(|account| account.handle.clone());
+    self.messenger_node = account.and_then(|account| account.node.clone());
+    self
+  }
+
+  /// The person's messenger account the query carries; a handle or a node named with no way is no account, and
+  /// answers why.
+  pub fn messenger_account(&self) -> Result<Option<ChatMessengerAccount>, String> {
+    laid_flat(self.messenger_mode, &self.messenger_handle, &self.messenger_node)
+  }
+}
+
 /// A conversation to start, with one contact or with several under a title.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged, deny_unknown_fields)]

@@ -10,8 +10,8 @@ use bmo_chat_client::{
   ChatAvatar, ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent,
   ChatStartRequest, ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading,
   ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, OwnNode, Page,
-  PresenceChange, ProviderPrivateRoom, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom,
-  RoomMove, RoomQuery, RoomsQuery, TypingMark, WireError,
+  PeopleQuery, PresenceChange, ProviderPrivateRoom, ProviderRoom, ReactionChange, ReceiverAccount,
+  ReceiverRoom, RoomMove, RoomQuery, RoomsQuery, TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -454,6 +454,21 @@ fn provider_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
         account already has with it; refused `unsupported-capability` where the provider does not declare \
         `contactList`.",
       parameters: query::<ContactsQuery>(generator),
+      body: None,
+      parts: false,
+      answers: vec![(200, json_answer::<Page<ChatContact>>(generator))],
+      codes: codes(true, &[ErrorCode::UnsupportedCapability, ErrorCode::NotReady, ErrorCode::Failed]),
+    },
+    Route {
+      method: "get",
+      path: "/people",
+      id: "findPeople",
+      tag: "contacts",
+      summary: "The people the platform offers under `name`, found for the account `accountId` names or for the \
+        provider's own, answered whole as one page, each a contact a one-to-one start takes; an empty page found \
+        nobody. A blank name is a bad request, and the route is refused `unsupported-capability` where the provider \
+        does not declare `findPeople`.",
+      parameters: query::<PeopleQuery>(generator),
       body: None,
       parts: false,
       answers: vec![(200, json_answer::<Page<ChatContact>>(generator))],
