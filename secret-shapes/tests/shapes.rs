@@ -97,6 +97,33 @@ fn a_sentence_keeps_its_other_words() {
 }
 
 #[test]
+fn a_platform_token_is_found_by_its_prefix_alone() {
+  // The platform mints its own tokens as `sk-bmo-` and a random part: sixty-four hexadecimal digits, or a shorter
+  // run of the URL-safe letters, each found by the `sk-key` shape before any wider shape reads it.
+  let prefix = format!("{}{}", "sk", "-bmo-");
+
+  for random in ["0123456789abcdef".repeat(4), "9f3c".repeat(4), "Ab3_x-Q9".repeat(4)] {
+    let token = format!("{prefix}{random}");
+    let read = read(&token);
+
+    assert_eq!(read.text, marker(), "{token}");
+    assert_eq!(
+      read.found,
+      [Found {
+        shape: "sk-key",
+        runs: 1
+      }],
+      "{token}"
+    );
+  }
+
+  let token = format!("{prefix}{}", "0123456789abcdef".repeat(4));
+  let words = format!("the service token is {token}, kept in its file");
+
+  assert_eq!(redacted(&words), format!("the service token is {}, kept in its file", marker()));
+}
+
+#[test]
 fn a_named_value_keeps_its_name() {
   assert_eq!(
     redacted(&format!("{}={} is the setting", "OPENROUTER_API_KEY", "abcdefghijklmnop")),

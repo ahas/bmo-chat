@@ -20,16 +20,17 @@ The crate knows no unit and depends on nothing `bmo-*`.
 - **A shape is narrow by design:** a run an ordinary sentence could hold, in any script, is no secret's shape,
   and a commit's forty-character hash stands.
 - **As the list stands it holds** a PEM private key block, to its end or to the end of the words where it has
-  none; a JWT; the provider keys written `sk-` and a run of twenty or more after it; GitHub's personal, OAuth,
-  user, server and refresh tokens and its fine-grained personal access token; Slack's tokens; an AWS access
-  key id; a Google API key; a Hugging Face token; a Telegram bot token; the password in a link's user part,
-  `scheme://user:password@host`; the credentials after `Authorization: Basic`; the token after `Bearer`,
-  twenty or more characters; the session strings Telethon and Pyrogram write, a run of three hundred or more
-  base64 letters, which spares an http(s) link since such a run inside a link is the link's own; a platform's
-  sixty-four hexadecimal digits standing alone; and a name ending in `key`, `token`, `secret`, `password`,
-  `passwd`, `sig` or `signature`, in any case, set with `=` or `:` to a value of twelve or more characters,
-  which spares a console secret-request link: a link to the console's page of a room whose `secret` parameter
-  is a secret's file name, with nothing beside it but the `kind`, `fields`, `for` and `user` parameters.
+  none; a JWT; the provider keys written `sk-` and a run of twenty or more after it, the platform's own tokens,
+  `sk-bmo-` and their random part, among them; GitHub's personal, OAuth, user, server and refresh tokens and its
+  fine-grained personal access token; Slack's tokens; an AWS access key id; a Google API key; a Hugging Face
+  token; a Telegram bot token; the password in a link's user part, `scheme://user:password@host`; the credentials
+  after `Authorization: Basic`; the token after `Bearer`, twenty or more characters; the session strings Telethon
+  and Pyrogram write, a run of three hundred or more base64 letters, which spares an http(s) link since such a
+  run inside a link is the link's own; a platform's sixty-four hexadecimal digits standing alone; and a name
+  ending in `key`, `token`, `secret`, `password`, `passwd`, `sig` or `signature`, in any case, set with `=` or
+  `:` to a value of twelve or more characters, which spares a console secret-request link: a link to the
+  console's page of a room whose `secret` parameter is a secret's file name, with nothing beside it but the
+  `kind`, `fields`, `for` and `user` parameters.
 
 ## The reading
 
