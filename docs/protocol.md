@@ -158,7 +158,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/attached-person` | 200, the person number of the account a person's messenger account attaches as |
 | `GET` | `/rooms/{roomId}` | 200, what the provider knows of a room |
 | `GET` | `/rooms/{roomId}/members` | 200, the members of a room |
-| `GET` | `/owner` | 200, the room to reach the account's owner in |
+| `GET` | `/people/{personId}/private-room` | 200, the room to reach a person in privately |
 | `GET` | `/rooms/{roomId}/messages/{messageId}/files` | 200, a page of the files a message carried |
 | `POST` | `/dialect/readings` | 200, the dialect's reading of markdown |
 | `POST` | `/dialect/checks` | 200, the dialect's check of markup |
@@ -167,7 +167,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/people/{personId}/avatar` | 200, a person's kept picture as its bytes |
 
 The declaration, health, dialect and avatar routes answer whatever state the provider is in. The others
-(sends, the rooms, a start, the contacts, a room, a room's members, the owner and a message's files) answer 503 `not-ready`
+(sends, the rooms, a start, the contacts, a room, a room's members, a person's private room and a message's files) answer 503 `not-ready`
 while the provider's health is not ready, without asking the provider.
 
 ### `GET /declaration`
@@ -294,7 +294,6 @@ What the provider knows of a room (`contract.md`, "A room as a provider knows it
 | `id` | number: the room |
 | `owns` | boolean: whether the room is one of this provider's |
 | `identity` | number or null: the sender number the account's own words carry in the room |
-| `kind` | `owner` or `group` |
 | `privateTo` | number or null: the one person in a one-to-one with the account |
 | `title` | string or null: what the platform calls the room |
 | `modes` | array of `ChatVoice`, or null: the voices the room is read by and may be sent in; null where the provider does not say, standing for every mode the declaration lists, and read as null where a provider leaves it out |
@@ -315,10 +314,11 @@ A provider that does not declare `memberList` is refused `unsupported-capability
 is asked. A room whose members the provider does not hold is answered 404 `not-found` with the provider's own
 reason.
 
-### `GET /owner`
+### `GET /people/{personId}/private-room`
 
-The account's owner, as far as the provider can reach them. The answer is `roomId`: number or null, the room to
-speak into to reach the owner unprompted.
+The room to speak into to reach a person unprompted, `personId` being a number of the provider's `people` space:
+their one-to-one with the account. The answer is `roomId`: number or null, null where the provider has or can
+open none.
 
 ### `GET /rooms/{roomId}/messages/{messageId}/files`
 
@@ -471,7 +471,7 @@ the path's; the body is the message as `contract.md` states it:
 | `album` | number or null |
 | `mode` | the voice of the mode that delivered it |
 | `context` | object: `roomTitle`, `senderUsername`, `replyToSenderId`, `spokenText`, `metadata` (any JSON), `carriesFile`, `tag`, each optional |
-| `room` | object: `kind` (`owner` or `group`), `identity` (number or null), `privateTo` (number or null), each optional |
+| `room` | object: `identity` (number or null), `privateTo` (number or null), each optional |
 | `files` | list of message files, each `id`, `name`, `mime`, `bytes` (base64 inline, or a part) and optionally `kind`: the files the message carries, where they are already gathered |
 | `gathering` | boolean: the provider is still gathering the message's files and sends them with a `PATCH` |
 | `gatherFailure` | optional string or null: why the files gathering promised could not be kept |
@@ -586,7 +586,7 @@ through the client:
 | `chat_contacts` | `GET /contacts` | optional `after`, `limit` and `accountId` |
 | `chat_room` | `GET /rooms/{roomId}` | `roomId` |
 | `chat_members` | `GET /rooms/{roomId}/members` | `roomId` |
-| `chat_owner` | `GET /owner` | none |
+| `chat_private_room` | `GET /people/{personId}/private-room` | `personId` |
 | `chat_message_files` | `GET /rooms/{roomId}/messages/{messageId}/files` | `roomId`, `messageId`, optional `sentAt` |
 | `chat_dialect_reading` | `POST /dialect/readings` | `body`: `text` |
 | `chat_dialect_check` | `POST /dialect/checks` | `body`: `markup` |

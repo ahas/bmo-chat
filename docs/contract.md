@@ -209,7 +209,7 @@ A provider declares itself and the base holds no record of it anywhere else:
 A provider says whether it is ready to answer about rooms and to send: `ready`, and where it is not, the
 `reason` in English, with its own `version`. A provider that says nothing of its own is ready exactly when
 `configured` is null, and otherwise not ready for the reason `configured` gives. While a provider is not ready,
-the base answers its send, room, owner and file routes as not ready without asking it (see `protocol.md`).
+the base answers its send, room, private-room and file routes as not ready without asking it (see `protocol.md`).
 
 ### A room as a provider knows it
 
@@ -220,8 +220,7 @@ A provider answers what it knows of any room number as one `ProviderRoom`:
 | `id` | the room |
 | `owns` | whether this room is one of this provider's |
 | `identity` | the sender number the account's own words carry in this room, or null |
-| `kind` | `RoomKind`: `owner` when the room is the owner's private chat on this platform, else `group` |
-| `privateTo` | the sender number of the one person in a one-to-one with the account, or null for a room of several, a room answered in the avatar voice, or one the platform has not said is a one-to-one |
+| `privateTo` | the sender number of the one person in a one-to-one with the account, or null for a room of several, a room answered in the avatar voice, or one the platform has not said is a one-to-one; it alone marks a person's private chat, the same for every person |
 | `title` | what the platform calls the room, or null where it cannot or will not say |
 | `modes` | the voices the room is read by and may be sent in, each one of the declaration's modes; null where the provider does not say, which stands for every mode the declaration lists |
 
@@ -238,7 +237,8 @@ side's to ask for (see "The receiving side, as a provider sees it"); `identity` 
 null where no words of the provider's own account stand in the room.
 
 A provider that knows nothing of a room answers none, and the route answers `not-found`. Apart from any room,
-it answers the room to speak into to reach the owner unprompted, or null. Whether a person behind a private
+it answers, for a person of its `people` space, the room to speak into to reach that person unprompted, their
+one-to-one with the account, or null where it has or can open none. Whether a person behind a private
 room is a user is the receiving side's question, not the provider's.
 
 ### The account a call is for
@@ -473,7 +473,7 @@ optional:
 ### Room facts
 
 A hand-over carries what the provider already knows of the room as `RoomFacts`, so the receiving side need not
-ask for it: `kind` (`RoomKind`), `identity` and `privateTo`, meaning the same as in a `ProviderRoom`. Each is
+ask for it: `identity` and `privateTo`, meaning the same as in a `ProviderRoom`. Each is
 optional, and the receiving side can always ask the room route instead.
 
 ### Files

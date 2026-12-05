@@ -30,10 +30,11 @@ and a wrong one answers every tool with a 401 `unauthorized` error.
    not. `can` lists the kinds of send it takes and the answers it gives (`replyTo`, `fetchMedia`, `avatars`,
    `history`, `roomList`, `contactList`, `memberList`, `startChat`, `startGroup`). `dialect` says what markdown becomes in its rooms
    and how long a message may be. `modes` says which accounts it reads by and whether each is running.
-2. `chat_health`: whether it is ready now. While it is not, the rooms, start, contacts, room, members, owner and file tools
+2. `chat_health`: whether it is ready now. While it is not, the rooms, start, contacts, room, members, private-room and file tools
    answer `not-ready`.
-3. `chat_owner`, then `chat_room` on the room it names, to see what the provider knows of a room: whether it
-   owns it, the account's own sender number there, whether it is the owner's private chat, and its title.
+3. `chat_private_room` with a person's `personId`, then `chat_room` on the room it names, to see what the
+   provider knows of a room: whether it owns it, the account's own sender number there, the person it is a
+   one-to-one with (`privateTo`), and its title.
    Where it declares `roomList`, `chat_rooms` pages the rooms its account is in, each answered the same way;
    pass the last one's `id` as `after` for the next page while `more` is true. Where it declares
    `contactList`, `chat_contacts` pages the contacts of its account the same way, each with the one-to-one the

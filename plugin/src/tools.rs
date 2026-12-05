@@ -155,6 +155,13 @@ struct Room {
   room_id: i64,
 }
 
+/// One person, by their number in the provider's `people` space.
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+struct Person {
+  person_id: i64,
+}
+
 /// One message's files: its room, its number and when it was sent.
 #[derive(Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -206,9 +213,8 @@ pub fn tools() -> Vec<ChatTool> {
     ),
     tool(
       "chat_room",
-      "What the provider knows of a room: whether it owns it, the account's identity in it, whether it is the \
-       owner's private chat, the one person of a one-to-one, its title, and the voices it is read by and may \
-       be sent in.",
+      "What the provider knows of a room: whether it owns it, the account's identity in it, the one person of \
+       a one-to-one, its title, and the voices it is read by and may be sent in.",
       "GET /rooms/{roomId}",
       |client, Room { room_id }| async move { client.room(room_id).await },
     ),
@@ -220,10 +226,11 @@ pub fn tools() -> Vec<ChatTool> {
       |client, Room { room_id }| async move { client.members(room_id).await },
     ),
     tool(
-      "chat_owner",
-      "The room to reach the account's owner in unprompted.",
-      "GET /owner",
-      |client, Nothing {}| async move { client.owner().await },
+      "chat_private_room",
+      "The room to reach the person `personId` in unprompted, their one-to-one with the account; a null roomId \
+       where the provider has or can open none.",
+      "GET /people/{personId}/private-room",
+      |client, Person { person_id }| async move { client.private_room(person_id).await },
     ),
     tool(
       "chat_message_files",

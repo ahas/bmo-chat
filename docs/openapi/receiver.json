@@ -1070,18 +1070,8 @@
               "null"
             ]
           },
-          "kind": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RoomKind"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "privateTo": {
-            "description": "The sender number of the one person in a one-to-one with the account.",
+            "description": "The sender number of the one person in a one-to-one with the account: what alone marks a person's private\nchat.",
             "format": "int64",
             "type": [
               "integer",
@@ -1090,21 +1080,6 @@
           }
         },
         "type": "object"
-      },
-      "RoomKind": {
-        "description": "Which kind of room one chat is.",
-        "oneOf": [
-          {
-            "const": "owner",
-            "description": "The owner's private chat on this platform.",
-            "type": "string"
-          },
-          {
-            "const": "group",
-            "description": "Any other room.",
-            "type": "string"
-          }
-        ]
       },
       "RoomMove": {
         "description": "The body of `POST /room-moves`: a chat the receiving side holds under a number the provider gives it no longer,\nand the number it gives the same chat now (`contract.md`, \"A room given another number\").",

@@ -23,7 +23,7 @@ use bmo_chat_client::{
   ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPatience, ChatPicture, ChatProviderClient,
   ChatReach, ChatReadMode, ChatSend, ChatSendRequest, ChatSent, ChatVoice, ChatWait, ClientFailure,
   DialectChecked, DialectReading, ErrorCode, MessageFile, MissedPicture, MissedPictureReason, Page,
-  ProviderOwner, ProviderRoom, RoomKind, WireError,
+  ProviderPrivateRoom, ProviderRoom, WireError,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -267,9 +267,9 @@ async fn every_provider_route_is_called_with_its_method_token_and_body_and_its_a
     (
       "/provider/rooms/-100",
       ok,
-      json!({ "id": -100, "owns": true, "identity": 7, "kind": "owner", "privateTo": null, "title": "A Room" }),
+      json!({ "id": -100, "owns": true, "identity": 7, "privateTo": null, "title": "A Room" }),
     ),
-    ("/provider/owner", ok, json!({ "roomId": -100 })),
+    ("/provider/people/42/private-room", ok, json!({ "roomId": -100 })),
     ("/provider/rooms/-100/messages/5/files", ok, json!({ "items": [file], "more": false })),
     (
       "/provider/dialect/readings",
@@ -303,15 +303,14 @@ async fn every_provider_route_is_called_with_its_method_token_and_body_and_its_a
       id: -100,
       owns: true,
       identity: Some(7),
-      kind: RoomKind::Owner,
       private_to: None,
       title: Some("A Room".into()),
       modes: None,
     }
   );
   assert_eq!(
-    client.owner().await.unwrap(),
-    ProviderOwner {
+    client.private_room(42).await.unwrap(),
+    ProviderPrivateRoom {
       room_id: Some(-100)
     }
   );
@@ -360,7 +359,7 @@ async fn every_provider_route_is_called_with_its_method_token_and_body_and_its_a
       Some(json!({ "kind": "text", "roomId": -100, "fields": { "text": "hello" } })),
     ),
     ("GET", "rooms/-100", None),
-    ("GET", "owner", None),
+    ("GET", "people/42/private-room", None),
     ("GET", "rooms/-100/messages/5/files?sentAt=1760000000000", None),
     ("POST", "dialect/readings", Some(json!({ "text": "hello" }))),
     ("POST", "dialect/checks", Some(json!({ "markup": "shut" }))),
@@ -462,7 +461,7 @@ async fn missed_pictures_decode_typed_and_an_unavailable_file_comes_back_unavail
 async fn the_error_shape_is_decoded_and_never_offered_again() {
   let not_ready = WireError::new(ErrorCode::NotReady, "The platform connection is not open yet.");
   let stand = Stand::answering([(
-    "/provider/owner",
+    "/provider/people/42/private-room",
     StatusCode::SERVICE_UNAVAILABLE,
     serde_json::to_value(&not_ready).unwrap(),
   )]);
@@ -470,8 +469,8 @@ async fn the_error_shape_is_decoded_and_never_offered_again() {
   let waiter = Arc::new(Recording::default());
   let client =
     ChatProviderClient::new(listening.base(), TOKEN).with_patience(patience(waiter.clone(), 6, 2));
-  let failure = client.owner().await.unwrap_err();
-  let url = format!("http://{}/provider/owner", listening.address);
+  let failure = client.private_room(42).await.unwrap_err();
+  let url = format!("http://{}/provider/people/42/private-room", listening.address);
   drop(client);
   listening.close().await;
 
@@ -555,19 +554,23 @@ async fn a_success_in_another_shape_is_undecodable() {
 
 #[tokio::test]
 async fn each_client_reaches_only_its_own_provider() {
-  let owner = |room_id: i64| json!({ "roomId": room_id });
-  let first = Stand::answering([("/provider/owner", StatusCode::OK, owner(-1))]);
-  let second = Stand::answering([("/provider/owner", StatusCode::OK, owner(-2))]);
+  let private_room = |room_id: i64| json!({ "roomId": room_id });
+  let path = "/provider/people/42/private-room";
+  let first = Stand::answering([(path, StatusCode::OK, private_room(-1))]);
+  let second = Stand::answering([(path, StatusCode::OK, private_room(-2))]);
   let first_listening = Listening::start(first.router()).await;
   let second_listening = Listening::start(second.router()).await;
   let to_first = ChatProviderClient::new(first_listening.base(), TOKEN);
   let to_second = ChatProviderClient::new(second_listening.base(), TOKEN);
-  let owners = (to_first.owner().await.unwrap(), to_second.owner().await.unwrap());
+  let rooms = (to_first.private_room(42).await.unwrap(), to_second.private_room(42).await.unwrap());
   drop((to_first, to_second));
   first_listening.close().await;
   second_listening.close().await;
 
-  assert_eq!(owners, (ProviderOwner { room_id: Some(-1) }, ProviderOwner { room_id: Some(-2) }));
+  assert_eq!(
+    rooms,
+    (ProviderPrivateRoom { room_id: Some(-1) }, ProviderPrivateRoom { room_id: Some(-2) })
+  );
   assert_eq!((first.asked().len(), second.asked().len()), (1, 1));
 }
 
@@ -813,7 +816,7 @@ async fn the_rooms_of_the_account_come_as_a_page_and_their_refusal_with_its_code
           return (StatusCode::UNPROCESSABLE_ENTITY, Json(refused)).into_response();
         }
         let room = json!({
-          "id": -100, "owns": true, "identity": 7, "kind": "group", "privateTo": null, "title": "A Room",
+          "id": -100, "owns": true, "identity": 7, "privateTo": null, "title": "A Room",
           "modes": ["bot-account"],
         });
         Json(json!({ "items": [room], "more": true })).into_response()
@@ -839,7 +842,6 @@ async fn the_rooms_of_the_account_come_as_a_page_and_their_refusal_with_its_code
         id: -100,
         owns: true,
         identity: Some(7),
-        kind: RoomKind::Group,
         private_to: None,
         title: Some("A Room".into()),
         modes: Some(vec![ChatVoice::BotAccount]),

@@ -189,8 +189,9 @@ pub trait ChatProvider: Send + Sync {
   /// What the provider knows of the room, or null where it knows nothing of it.
   async fn room(&self, room_id: i64) -> Result<Option<ProviderRoom>, ChatFailure>;
 
-  /// The room to speak into to reach the owner unprompted, or null.
-  async fn owner_room(&self) -> Result<Option<i64>, ChatFailure>;
+  /// The room to speak into to reach the person, a number of the provider's `people` space, unprompted: their
+  /// one-to-one with the account, or null where the provider has or can open none.
+  async fn private_room(&self, person: i64) -> Result<Option<i64>, ChatFailure>;
 
   /// Every room the provider's account is in, each as the provider answers it on its own. The base pages the
   /// list and asks only a provider that declares `roomList`; one that supplies no list of its own lists none.

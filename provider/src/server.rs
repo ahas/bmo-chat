@@ -19,7 +19,7 @@ use serde::de::DeserializeOwned;
 use crate::avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 use crate::bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
-  ProviderOwner, ProviderRoom,
+  ProviderPrivateRoom, ProviderRoom,
 };
 use crate::capability::ChatCapability;
 use crate::contacts::{
@@ -51,7 +51,7 @@ pub fn provider_router(provider: Arc<dyn ChatProvider>, token: impl Into<String>
     .route("/attached-person", get(attached_person))
     .route("/rooms/{room_id}", get(room))
     .route("/rooms/{room_id}/members", get(members))
-    .route("/owner", get(owner))
+    .route("/people/{person_id}/private-room", get(private_room))
     .route("/rooms/{room_id}/messages/{message_id}/files", get(files))
     .route("/dialect/readings", post(dialect_reading))
     .route("/dialect/checks", post(dialect_check))
@@ -283,9 +283,14 @@ async fn members(
   }
 }
 
-async fn owner(State(served): State<Served>) -> Answered<ProviderOwner> {
-  let room_id = ready(&served)?.owner_room().await?;
-  Ok(Json(ProviderOwner { room_id }))
+async fn private_room(
+  State(served): State<Served>,
+  uri: Uri,
+  path: Result<Path<i64>, PathRejection>,
+) -> Answered<ProviderPrivateRoom> {
+  let person = keys(&uri, path)?;
+  let room_id = ready(&served)?.private_room(person).await?;
+  Ok(Json(ProviderPrivateRoom { room_id }))
 }
 
 /// The fetched files are answered as one page, each as the provider holds it: a file in memory inline and a

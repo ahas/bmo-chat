@@ -238,7 +238,7 @@ async fn the_server_starts_and_lists_exactly_the_twelve_tools_each_standing_alon
       "chat_contacts",
       "chat_room",
       "chat_members",
-      "chat_owner",
+      "chat_private_room",
       "chat_message_files",
       "chat_dialect_reading",
       "chat_dialect_check",

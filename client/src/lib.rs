@@ -30,7 +30,7 @@ mod send;
 pub use avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 pub use bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
-  ProviderOwner, ProviderRoom,
+  ProviderPrivateRoom, ProviderRoom,
 };
 pub use capability::{ChatCapability, ChatVerb};
 pub use contacts::{
@@ -46,7 +46,7 @@ pub use media::{ChatMediaRequest, FilesQuery};
 pub use members::{ChatMember, ChatMembers};
 pub use message::{
   ChatFileKind, FileItem, GatheredPatch, HandedMessage, InboundChatContext, MessageFile, MessageLine,
-  MessageOrigin, RoomFacts, RoomKind,
+  MessageOrigin, RoomFacts,
 };
 pub use missed::{MissedPicture, MissedPictureReason};
 pub use modes::{ChatModeStanding, ChatReach, ChatReadMode, ChatVoice};

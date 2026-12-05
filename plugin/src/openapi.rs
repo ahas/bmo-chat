@@ -10,8 +10,8 @@ use bmo_chat_client::{
   ChatAvatar, ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent,
   ChatStartRequest, ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading,
   ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, OwnNode, Page,
-  PresenceChange, ProviderOwner, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom, RoomMove,
-  RoomQuery, RoomsQuery, TypingMark, WireError,
+  PresenceChange, ProviderPrivateRoom, ProviderRoom, ReactionChange, ReceiverAccount, ReceiverRoom,
+  RoomMove, RoomQuery, RoomsQuery, TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -141,12 +141,12 @@ pub fn openapi_json(side: Side) -> String {
 }
 
 const PROVIDER: &str = "The routes a chat provider serves and the receiving side calls, as the chat protocol \
-  defines them: the declaration, health, sends, a room, the account owner's room, a message's files fetched \
+  defines them: the declaration, health, sends, a room, a person's private room, a message's files fetched \
   again, the dialect's readings and checks, and kept profile pictures. Paths are relative to the base address \
   the caller is configured with, and a service may mount them under a prefix of its own. Bodies are JSON, \
   except a profile picture, which is answered as its own bytes; bytes inside JSON are base64. Times are \
   integers of epoch milliseconds. Every failure, a refusal among them, is answered in the error shape with its \
-  status, so a 2xx answer is always the route's success. The sends, a room, the owner and a message's files \
+  status, so a 2xx answer is always the route's success. The sends, a room, a person's private room and a message's files \
   answer 503 `not-ready` while the provider is not ready. A caller offers a request again only when the \
   connection was refused, so a request that reached a listener is never made twice. The harness plugin's \
   tools, each a thin call of one route, are stated under `x-tools`.";
@@ -478,8 +478,8 @@ fn provider_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       path: "/rooms/{roomId}",
       id: "getRoom",
       tag: "rooms",
-      summary: "What the provider knows of a room: whether it owns it, the account's identity in it, owner or \
-        group, the one person of a one-to-one, its title, and the voices it is read by and may be sent in; \
+      summary: "What the provider knows of a room: whether it owns it, the account's identity in it, the one \
+        person of a one-to-one, its title, and the voices it is read by and may be sent in; \
         `not-found` where it knows nothing of it.",
       parameters: vec![room.clone()],
       body: None,
@@ -513,14 +513,15 @@ fn provider_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
     },
     Route {
       method: "get",
-      path: "/owner",
-      id: "getOwner",
-      tag: "owner",
-      summary: "The room to reach the account's owner in unprompted.",
-      parameters: Vec::new(),
+      path: "/people/{personId}/private-room",
+      id: "getPrivateRoom",
+      tag: "people",
+      summary: "The room to speak into to reach a person unprompted, their one-to-one with the account; a null \
+        `roomId` where the provider has or can open none.",
+      parameters: vec![key(generator, "personId", "The person's number.")],
       body: None,
       parts: false,
-      answers: vec![(200, json_answer::<ProviderOwner>(generator))],
+      answers: vec![(200, json_answer::<ProviderPrivateRoom>(generator))],
       codes: codes(false, &[ErrorCode::NotReady, ErrorCode::Failed]),
     },
     Route {

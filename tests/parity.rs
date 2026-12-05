@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::fmt::Debug;
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -23,6 +23,9 @@ const TOKEN: &str = "the-shared-token";
 
 /// The room and number each handed-over message fixture is handed over under, in the fixtures' order.
 const KEYS: [(i64, i64); 5] = [(-100, 1), (7, 2), (-100, 3), (7, 4), (-100, 5)];
+
+/// The person the first private room fixture is asked for; each next one is asked for the next person.
+const FIRST_PERSON: i64 = 42;
 
 /// The place among the handed-over message fixtures of the one still gathering its files.
 const GATHERING: usize = 3;
@@ -451,7 +454,6 @@ macro_rules! fixtures {
             id: -100,
             owns: true,
             identity: Some(7001),
-            kind: RoomKind::Group,
             private_to: None,
             title: Some("The garden".into()),
             modes: None,
@@ -460,7 +462,6 @@ macro_rules! fixtures {
             id: 7,
             owns: false,
             identity: None,
-            kind: RoomKind::Owner,
             private_to: Some(42),
             title: None,
             modes: Some(vec![ChatVoice::HumanReader]),
@@ -620,8 +621,8 @@ macro_rules! fixtures {
         ]
       }
 
-      pub fn provider_owners() -> Vec<ProviderOwner> {
-        vec![ProviderOwner { room_id: Some(7) }, ProviderOwner { room_id: None }]
+      pub fn provider_private_rooms() -> Vec<ProviderPrivateRoom> {
+        vec![ProviderPrivateRoom { room_id: Some(7) }, ProviderPrivateRoom { room_id: None }]
       }
 
       /// The texts read, and below, the reading of each in the same order.
@@ -706,7 +707,6 @@ macro_rules! fixtures {
               tag: Some("send-1".into()),
             },
             room: RoomFacts {
-              kind: Some(RoomKind::Owner),
               identity: Some(7001),
               private_to: Some(42),
             },
@@ -725,7 +725,6 @@ macro_rules! fixtures {
               ..InboundChatContext::default()
             },
             room: RoomFacts {
-              kind: Some(RoomKind::Group),
               identity: None,
               private_to: None,
             },
@@ -1158,7 +1157,7 @@ fn every_declaration_health_and_picture_page_crosses_both_ways() {
 }
 
 #[test]
-fn every_room_owner_and_dialect_body_crosses_both_ways() {
+fn every_room_private_room_and_dialect_body_crosses_both_ways() {
   crosses("provider room", on_provider::provider_rooms(), on_client::provider_rooms());
   crosses(
     "account rooms query",
@@ -1172,7 +1171,11 @@ fn every_room_owner_and_dialect_body_crosses_both_ways() {
   crosses("attached query", on_provider::attached_queries(), on_client::attached_queries());
   crosses("attached", on_provider::attached(), on_client::attached());
   crosses("start", on_provider::starts(), on_client::starts());
-  crosses("owner", on_provider::provider_owners(), on_client::provider_owners());
+  crosses(
+    "private room",
+    on_provider::provider_private_rooms(),
+    on_client::provider_private_rooms(),
+  );
   crosses("dialect reading asked", on_provider::dialect_reads(), on_client::dialect_reads());
   crosses("dialect reading", on_provider::dialect_readings(), on_client::dialect_readings());
   crosses("dialect check asked", on_provider::dialect_checks(), on_client::dialect_checks());
@@ -1207,7 +1210,7 @@ fn every_receiving_side_body_and_the_error_shape_cross_both_ways() {
 fn the_fixtures_hold_every_member_of_every_set() {
   use bmo_chat::{
     ChatAvatarKind, ChatCapability, ChatFileKind, ChatModeStanding, ChatNumberSpace, ChatReach, ChatVerb,
-    ChatVoice, ErrorCode, MessageOrigin, RoomKind,
+    ChatVoice, ErrorCode, MessageOrigin,
   };
 
   let kinds: BTreeSet<ChatVerb> = on_provider::sends().iter().map(|request| request.send.kind()).collect();
@@ -1293,9 +1296,9 @@ fn the_fixtures_hold_every_member_of_every_set() {
   let handed = on_provider::handed_messages();
   assert_eq!(handed.len(), KEYS.len(), "every handed-over message has its key");
   assert!(handed[GATHERING].gathering, "the message at GATHERING is still gathering its files");
-  for kind in [RoomKind::Owner, RoomKind::Group] {
-    assert!(on_provider::provider_rooms().iter().any(|room| room.kind == kind));
-    assert!(handed.iter().any(|message| message.room.kind == Some(kind)));
+  for private in [true, false] {
+    assert!(on_provider::provider_rooms().iter().any(|room| room.private_to.is_some() == private));
+    assert!(handed.iter().any(|message| message.room.private_to.is_some() == private));
   }
   for origin in [MessageOrigin::Live, MessageOrigin::Edit, MessageOrigin::History] {
     assert!(handed.iter().any(|message| message.origin == origin), "a message comes {origin:?}");
@@ -1597,7 +1600,7 @@ struct Stand {
   rooms: Mutex<Vec<i64>>,
   contacts_for: Mutex<Vec<(Option<i64>, Option<bmo_chat::ChatMessengerAccount>)>>,
   attached_for: Mutex<Vec<(Option<i64>, bmo_chat::ChatMessengerAccount)>>,
-  owners: AtomicUsize,
+  people: Mutex<Vec<i64>>,
 }
 
 impl Stand {
@@ -1615,7 +1618,7 @@ impl Stand {
       rooms: Mutex::default(),
       contacts_for: Mutex::default(),
       attached_for: Mutex::default(),
-      owners: AtomicUsize::new(0),
+      people: Mutex::default(),
     }
   }
 }
@@ -1718,9 +1721,10 @@ impl bmo_chat::ChatProvider for Stand {
     Ok(bmo_chat::ChatStartResult::Started(on_provider::provider_rooms().swap_remove(at)))
   }
 
-  async fn owner_room(&self) -> Result<Option<i64>, bmo_chat::ChatFailure> {
-    let owners = on_provider::provider_owners();
-    Ok(owners[self.owners.fetch_add(1, Ordering::SeqCst) % owners.len()].room_id)
+  async fn private_room(&self, person: i64) -> Result<Option<i64>, bmo_chat::ChatFailure> {
+    self.people.lock().unwrap().push(person);
+    let rooms = on_provider::provider_private_rooms();
+    Ok(rooms[usize::try_from(person - FIRST_PERSON).expect("a person of the fixtures")].room_id)
   }
 
   async fn send(
@@ -1831,9 +1835,12 @@ async fn every_provider_route_is_served_by_the_real_router_and_answered_to_the_r
   );
   let asked: Vec<i64> = on_provider::provider_rooms().iter().map(|room| room.id).chain([13]).collect();
   assert_eq!(*stand.rooms.lock().unwrap(), asked);
-  for owner in on_client::provider_owners() {
-    assert_eq!(client.owner().await.unwrap(), owner);
+  let rooms = on_client::provider_private_rooms();
+  let people: Vec<i64> = (FIRST_PERSON..).take(rooms.len()).collect();
+  for (person, room) in people.iter().zip(rooms) {
+    assert_eq!(client.private_room(*person).await.unwrap(), room);
   }
+  assert_eq!(*stand.people.lock().unwrap(), people);
   for (query, page) in on_client::account_room_queries().iter().zip(on_client::account_room_pages()) {
     assert_eq!(client.account_rooms(query).await.unwrap(), page, "{query:?}");
   }

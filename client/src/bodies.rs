@@ -1,12 +1,11 @@
 //! The bodies of the provider routes that carry no piece of their own: health, a room, the rooms of the
-//! account, the owner, the dialect routes, and the page every list is answered in.
+//! account, a person's private room, the dialect routes, and the page every list is answered in.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::contacts::{ChatAccountWay, ChatMessengerAccount, laid_flat};
 use crate::dialect::ChatMarkup;
-use crate::message::RoomKind;
 use crate::modes::ChatVoice;
 
 /// Whether a provider is ready, where it is not, why, and the provider service's own version.
@@ -44,9 +43,8 @@ pub struct ProviderRoom {
   pub owns: bool,
   /// The sender number the account's own words carry in the room.
   pub identity: Option<i64>,
-  /// `owner` when the room is the owner's private chat on this platform, else `group`.
-  pub kind: RoomKind,
-  /// The sender number of the one person in a one-to-one with the account.
+  /// The sender number of the one person in a one-to-one with the account: what alone marks a person's private
+  /// chat.
   pub private_to: Option<i64>,
   /// What the platform calls the room, or null where it cannot or will not say.
   pub title: Option<String>,
@@ -98,11 +96,12 @@ impl AccountRoomsQuery {
   }
 }
 
-/// The answer of `GET /owner`.
+/// The answer of `GET /people/{personId}/private-room`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct ProviderOwner {
-  /// The room to speak into to reach the owner unprompted, or null.
+pub struct ProviderPrivateRoom {
+  /// The room to speak into to reach the person unprompted, their one-to-one with the account, or null where
+  /// the provider has or can open none.
   pub room_id: Option<i64>,
 }
 

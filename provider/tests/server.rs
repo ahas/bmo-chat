@@ -17,7 +17,7 @@ use bmo_chat::{
   ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPicture,
   ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend, ChatSendRequest,
   ChatSendResult, ChatSent, ChatStart, ChatStartRequest, ChatStartResult, ChatVoice, MessageFile,
-  ProviderRoom, RETRY_AFTER_SECONDS, RoomKind, provider_router,
+  ProviderRoom, RETRY_AFTER_SECONDS, provider_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -162,7 +162,6 @@ impl ChatProvider for Desk {
         id: ROOM,
         owns: true,
         identity: Some(7),
-        kind: RoomKind::Owner,
         private_to: Some(OWNER),
         title: Some("A Room".into()),
         modes: None,
@@ -171,7 +170,6 @@ impl ChatProvider for Desk {
         id: ELSEWHERE,
         owns: false,
         identity: None,
-        kind: RoomKind::Group,
         private_to: None,
         title: None,
         modes: Some(vec![ChatVoice::HumanReader]),
@@ -179,9 +177,9 @@ impl ChatProvider for Desk {
       _ => None,
     })
   }
-  async fn owner_room(&self) -> Result<Option<i64>, ChatFailure> {
-    self.ask("owner".to_owned())?;
-    Ok(Some(ROOM))
+  async fn private_room(&self, person: i64) -> Result<Option<i64>, ChatFailure> {
+    self.ask(format!("private room of {person}"))?;
+    Ok((person == OWNER).then_some(ROOM))
   }
   async fn account_rooms(&self) -> Result<Vec<ProviderRoom>, ChatFailure> {
     self.ask("rooms".to_owned())?;
@@ -189,7 +187,6 @@ impl ChatProvider for Desk {
       id,
       owns: true,
       identity: Some(7),
-      kind: RoomKind::Group,
       private_to: None,
       title: Some(title.into()),
       modes: None,
@@ -262,7 +259,6 @@ impl ChatProvider for Desk {
       id,
       owns: true,
       identity: None,
-      kind: RoomKind::Group,
       private_to,
       title: Some(title.into()),
       modes: Some(vec![ChatVoice::HumanReader]),
@@ -411,7 +407,7 @@ fn routes() -> Vec<(&'static str, String, Option<Value>)> {
     ("GET", "/contacts".into(), None),
     ("GET", format!("/rooms/{ROOM}"), None),
     ("GET", format!("/rooms/{ROOM}/members"), None),
-    ("GET", "/owner".into(), None),
+    ("GET", format!("/people/{OWNER}/private-room"), None),
     ("GET", files(5), None),
     ("POST", "/dialect/readings".into(), Some(json!({ "text": "hello" }))),
     ("POST", "/dialect/checks".into(), Some(json!({ "markup": "hello" }))),
@@ -733,7 +729,7 @@ async fn the_rooms_of_the_account_are_refused_where_undeclared_and_paged_by_numb
   assert_eq!(
     answer["items"][0],
     json!({
-      "id": ROOM, "owns": true, "identity": 7, "kind": "group", "privateTo": null, "title": "A Room",
+      "id": ROOM, "owns": true, "identity": 7, "privateTo": null, "title": "A Room",
       "modes": null,
     }),
     "{status}"
@@ -996,7 +992,7 @@ async fn a_declared_start_is_answered_with_its_room_or_why_not() {
     (
       201,
       json!({
-        "id": 5, "owns": true, "identity": null, "kind": "group", "privateTo": 5, "title": "Five",
+        "id": 5, "owns": true, "identity": null, "privateTo": 5, "title": "Five",
         "modes": ["human-reader"],
       })
     )
@@ -1065,7 +1061,8 @@ async fn the_dialect_routes_answer_from_the_dialect() {
 }
 
 #[tokio::test]
-async fn a_room_and_the_owner_are_answered_from_the_provider_and_an_unknown_room_is_not_found() {
+async fn a_room_and_a_persons_private_room_are_answered_from_the_provider_and_an_unknown_room_is_not_found()
+{
   let desk = Desk::new(&[]);
   let router = router(&desk);
   assert_eq!(
@@ -1073,7 +1070,7 @@ async fn a_room_and_the_owner_are_answered_from_the_provider_and_an_unknown_room
     (
       200,
       json!({
-        "id": ROOM, "owns": true, "identity": 7, "kind": "owner", "privateTo": OWNER, "title": "A Room",
+        "id": ROOM, "owns": true, "identity": 7, "privateTo": OWNER, "title": "A Room",
         "modes": null,
       })
     )
@@ -1083,7 +1080,7 @@ async fn a_room_and_the_owner_are_answered_from_the_provider_and_an_unknown_room
     (
       200,
       json!({
-        "id": ELSEWHERE, "owns": false, "identity": null, "kind": "group", "privateTo": null, "title": null,
+        "id": ELSEWHERE, "owns": false, "identity": null, "privateTo": null, "title": null,
         "modes": ["human-reader"],
       })
     )
@@ -1092,8 +1089,19 @@ async fn a_room_and_the_owner_are_answered_from_the_provider_and_an_unknown_room
     call(&router, "GET", &format!("/rooms/{UNKNOWN}"), None).await,
     (404, json!({ "code": "not-found", "error": "Nothing is known of room 13." }))
   );
-  assert_eq!(call(&router, "GET", "/owner", None).await, (200, json!({ "roomId": ROOM })));
-  assert_eq!(desk.asked(), ["room -100", "room 9", "room 13", "owner"]);
+  let private_room = |person: i64| format!("/people/{person}/private-room");
+  assert_eq!(call(&router, "GET", &private_room(OWNER), None).await, (200, json!({ "roomId": ROOM })));
+  assert_eq!(call(&router, "GET", &private_room(5), None).await, (200, json!({ "roomId": null })));
+  assert_eq!(
+    desk.asked(),
+    [
+      "room -100",
+      "room 9",
+      "room 13",
+      &format!("private room of {OWNER}"),
+      "private room of 5"
+    ]
+  );
 }
 
 /// One request with the token and no body, answered with its status, its type and its bytes.

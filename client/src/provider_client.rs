@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use crate::avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 use crate::bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
-  ProviderOwner, ProviderRoom,
+  ProviderPrivateRoom, ProviderRoom,
 };
 use crate::contacts::{AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ContactsQuery};
 use crate::declaration::ChatDeclaration;
@@ -210,9 +210,10 @@ impl ChatProviderClient {
     self.get(&format!("rooms/{room_id}/members")).await
   }
 
-  /// `GET /owner`.
-  pub async fn owner(&self) -> Result<ProviderOwner, ClientFailure> {
-    self.get("owner").await
+  /// `GET /people/{personId}/private-room`: the room to speak into to reach the person unprompted, their
+  /// one-to-one with the account, or a null `roomId` where the provider has or can open none.
+  pub async fn private_room(&self, person: i64) -> Result<ProviderPrivateRoom, ClientFailure> {
+    self.get(&format!("people/{person}/private-room")).await
   }
 
   /// `GET /rooms/{roomId}/messages/{messageId}/files`. A file the provider answers as a part comes back stored

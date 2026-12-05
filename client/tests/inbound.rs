@@ -13,8 +13,8 @@ use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
   AccountQuery, AccountsQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode,
   GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, OwnNode,
-  RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery,
-  WireError, receiver_router,
+  RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery, WireError,
+  receiver_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -323,7 +323,7 @@ async fn a_hand_over_is_answered_with_the_message_held_created_where_it_was_not_
     "origin": "live", "senderId": 42, "senderName": "A Person", "sentAt": 1_760_000_000_000_i64,
     "text": "carried", "replyToMessageId": null, "via": "stand-in", "album": null, "mode": "bot-account",
     "context": { "carriesFile": true, "tag": "echo-1" },
-    "room": { "kind": "owner", "identity": 7 },
+    "room": { "identity": 7 },
     "files": [{ "id": "file-1", "name": "a.png", "mime": "image/png", "bytes": "iVA=" }],
     "gathering": false,
   });
@@ -359,7 +359,6 @@ async fn a_hand_over_is_answered_with_the_message_held_created_where_it_was_not_
             ..InboundChatContext::default()
           },
           room: RoomFacts {
-            kind: Some(RoomKind::Owner),
             identity: Some(7),
             private_to: None,
           },

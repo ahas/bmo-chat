@@ -20,9 +20,9 @@ use bmo_chat_client::{
   ChatProviderClient, ChatReach, ChatReadMode, ChatReceiver, ChatSend, ChatSendRequest, ChatSent,
   ChatStart, ChatStartRequest, ChatSticker, ChatVoice, ContactsQuery, DialectCheck, DialectChecked,
   DialectRead, DialectReading, ErrorCode, FileItem, GatheredPatch, HandedMessage, HeldMessage,
-  InboundChatContext, MessageFile, MessageOrigin, MissedPicture, MissedPictureReason, Page, ProviderOwner,
-  ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery, StickerItem,
-  WireError, receiver_router,
+  InboundChatContext, MessageFile, MessageOrigin, MissedPicture, MissedPictureReason, Page,
+  ProviderPrivateRoom, ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery,
+  StickerItem, WireError, receiver_router,
 };
 use bmo_chat_plugin::{Side, openapi, openapi_json, tools};
 use serde::Serialize;
@@ -42,7 +42,7 @@ const TOOLS: [&str; 12] = [
   "chat_contacts",
   "chat_room",
   "chat_members",
-  "chat_owner",
+  "chat_private_room",
   "chat_message_files",
   "chat_dialect_reading",
   "chat_dialect_check",
@@ -131,7 +131,7 @@ async fn the_provider_routes_are_exactly_those_the_client_calls() {
     client.contacts(&ContactsQuery::default()).await.err(),
     client.room(-100).await.err(),
     client.members(-100).await.err(),
-    client.owner().await.err(),
+    client.private_room(42).await.err(),
     client.message_files(&media).await.err(),
     client.dialect_reading("*a*").await.err(),
     client.dialect_check("<b>a</b>").await.err(),
@@ -504,15 +504,13 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_provide
       },
     );
   }
-  for (kind, private_to, title, modes) in [
-    (RoomKind::Owner, Some(42), None, None),
-    (RoomKind::Group, None, Some("A room"), Some(vec![ChatVoice::HumanReader])),
-  ] {
+  for (private_to, title, modes) in
+    [(Some(42), None, None), (None, Some("A room"), Some(vec![ChatVoice::HumanReader]))]
+  {
     let room = ProviderRoom {
       id: -100,
       owns: true,
       identity: Some(7),
-      kind,
       private_to,
       title: title.map(str::to_owned),
       modes,
@@ -558,7 +556,7 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_provide
     bodies.valid("get", "/attached-person", Answer(200), &ChatAttached { person_id });
   }
   for room_id in [None, Some(7)] {
-    bodies.valid("get", "/owner", Answer(200), &ProviderOwner { room_id });
+    bodies.valid("get", "/people/{personId}/private-room", Answer(200), &ProviderPrivateRoom { room_id });
   }
   let files = Page {
     items: vec![message_file()],
@@ -667,7 +665,6 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
       tag: Some("echo-1".into()),
     },
     room: RoomFacts {
-      kind: Some(RoomKind::Group),
       identity: Some(7),
       private_to: Some(42),
     },
@@ -808,7 +805,7 @@ fn a_body_not_of_its_route_shape_is_not_valid() {
     "get",
     "/rooms/{roomId}",
     Answer(200),
-    json!({ "id": -100, "owns": true, "kind": "channel" }),
+    json!({ "id": -100, "owns": true, "identity": "seven", "privateTo": null, "title": null }),
   );
   provider.invalid(
     "get",

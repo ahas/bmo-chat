@@ -8,8 +8,8 @@ use bmo_chat_client::{
   ChatDialectDeclaration, ChatDialectLimits, ChatFileKind, ChatHealth, ChatMarkup, ChatModeStanding,
   ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPresenceState, ChatReach,
   ChatReadMode, ChatVerb, ChatVoice, ErrorCode, FilesQuery, GatheredPatch, HandedMessage,
-  InboundChatContext, MessageFile, MessageOrigin, Page, ProviderOwner, ProviderRoom, ReceiverRoom,
-  RoomFacts, RoomKind, RoomQuery, RoomsQuery, TYPING_MARK_LASTS_MS, TypingMark, WireError,
+  InboundChatContext, MessageFile, MessageOrigin, Page, ProviderPrivateRoom, ProviderRoom, ReceiverRoom,
+  RoomFacts, RoomQuery, RoomsQuery, TYPING_MARK_LASTS_MS, TypingMark, WireError,
 };
 use serde_json::{Value, json};
 
@@ -84,7 +84,6 @@ fn every_enum_member_by_its_wire_name() {
     names(&[ChatNumberSpace::Native, ChatNumberSpace::Assigned, ChatNumberSpace::None]),
     ["native", "assigned", "none"]
   );
-  assert_eq!(names(&[RoomKind::Owner, RoomKind::Group]), ["owner", "group"]);
   assert_eq!(
     names(&[MessageOrigin::Live, MessageOrigin::Edit, MessageOrigin::History]),
     ["live", "edit", "history"]
@@ -182,7 +181,6 @@ fn a_message_with_context_room_and_files() {
       tag: Some("tag-1".into()),
     },
     room: RoomFacts {
-      kind: Some(RoomKind::Owner),
       identity: Some(99),
       private_to: Some(42),
     },
@@ -195,7 +193,7 @@ fn a_message_with_context_room_and_files() {
     "roomTitle": "A Room", "senderUsername": "person", "replyToSenderId": 43, "spokenText": "the caption",
     "metadata": { "anything": [1, 2] }, "carriesFile": true, "tag": "tag-1",
   });
-  wire["room"] = json!({ "kind": "owner", "identity": 99, "privateTo": 42 });
+  wire["room"] = json!({ "identity": 99, "privateTo": 42 });
   wire["files"] =
     json!([{ "id": "file-1", "name": "a.png", "mime": "image/png", "bytes": "iVA=", "kind": "photo" }]);
   crosses(&message, wire);
@@ -328,7 +326,7 @@ fn declaration() {
 }
 
 #[test]
-fn health_room_and_owner() {
+fn health_room_and_private_room() {
   crosses(
     &ChatHealth::ready("1.2.3"),
     json!({ "ready": true, "reason": null, "version": "1.2.3" }),
@@ -342,13 +340,12 @@ fn health_room_and_owner() {
       id: -100,
       owns: true,
       identity: Some(7),
-      kind: RoomKind::Group,
       private_to: None,
       title: Some("A Room".into()),
       modes: None,
     },
     json!({
-      "id": -100, "owns": true, "identity": 7, "kind": "group", "privateTo": null, "title": "A Room",
+      "id": -100, "owns": true, "identity": 7, "privateTo": null, "title": "A Room",
       "modes": null,
     }),
   );
@@ -357,18 +354,37 @@ fn health_room_and_owner() {
       id: -200,
       owns: true,
       identity: None,
-      kind: RoomKind::Group,
       private_to: None,
       title: None,
       modes: Some(vec![ChatVoice::HumanReader]),
     },
     json!({
-      "id": -200, "owns": true, "identity": null, "kind": "group", "privateTo": null, "title": null,
+      "id": -200, "owns": true, "identity": null, "privateTo": null, "title": null,
       "modes": ["human-reader"],
     }),
   );
-  crosses(&ProviderOwner { room_id: Some(42) }, json!({ "roomId": 42 }));
-  crosses(&ProviderOwner { room_id: None }, json!({ "roomId": null }));
+  crosses(&ProviderPrivateRoom { room_id: Some(42) }, json!({ "roomId": 42 }));
+  crosses(&ProviderPrivateRoom { room_id: None }, json!({ "roomId": null }));
+}
+
+#[test]
+fn a_room_kind_a_peer_still_sends_is_ignored_and_private_to_alone_marks_a_private_chat() {
+  for kind in ["owner", "group"] {
+    let room: ProviderRoom = serde_json::from_value(json!({
+      "id": -100, "owns": true, "identity": 7, "kind": kind, "privateTo": 42, "title": null,
+    }))
+    .expect("a room carrying a kind decodes");
+    assert_eq!((room.private_to, serde_json::to_value(&room).unwrap().get("kind")), (Some(42), None));
+    let facts: RoomFacts = serde_json::from_value(json!({ "kind": kind, "identity": 7 }))
+      .expect("room facts carrying a kind decode");
+    assert_eq!(
+      facts,
+      RoomFacts {
+        identity: Some(7),
+        private_to: None
+      }
+    );
+  }
 }
 
 #[test]
@@ -558,7 +574,7 @@ fn assigned_numbers_carry_their_ranges() {
 #[test]
 fn a_room_from_a_side_that_does_not_say_takes_every_mode_and_is_not_asked_to_be_read() {
   let room: ProviderRoom = serde_json::from_value(json!({
-    "id": -100, "owns": true, "identity": 7, "kind": "group", "privateTo": null, "title": null,
+    "id": -100, "owns": true, "identity": 7, "privateTo": null, "title": null,
   }))
   .expect("a room without modes decodes");
   assert_eq!(room.modes, None);

@@ -126,7 +126,7 @@ impl bmo_chat::ChatProvider for Provider {
   async fn room(&self, _: i64) -> Result<Option<bmo_chat::ProviderRoom>, bmo_chat::ChatFailure> {
     Ok(None)
   }
-  async fn owner_room(&self) -> Result<Option<i64>, bmo_chat::ChatFailure> {
+  async fn private_room(&self, _: i64) -> Result<Option<i64>, bmo_chat::ChatFailure> {
     Ok(None)
   }
   async fn send(

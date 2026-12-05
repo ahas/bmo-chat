@@ -7,16 +7,6 @@ use serde_json::{Map, Value};
 use crate::file_body::FileBody;
 use crate::modes::ChatVoice;
 
-/// Which kind of room one chat is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum RoomKind {
-  /// The owner's private chat on this platform.
-  Owner,
-  /// Any other room.
-  Group,
-}
-
 /// Where a handed-over message comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -56,12 +46,11 @@ pub struct InboundChatContext {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct RoomFacts {
-  #[serde(default, skip_serializing_if = "Option::is_none")]
-  pub kind: Option<RoomKind>,
   /// The sender number the account's own words carry in the room.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub identity: Option<i64>,
-  /// The sender number of the one person in a one-to-one with the account.
+  /// The sender number of the one person in a one-to-one with the account: what alone marks a person's private
+  /// chat.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub private_to: Option<i64>,
 }

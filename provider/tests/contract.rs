@@ -11,11 +11,11 @@ use bmo_chat::{
   ChatNumbering, ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend,
   ChatSendRequest, ChatSendResult, ChatSent, ChatSticker, ChatVerb, ChatVoice, ErrorCode, GatheredPatch,
   HandedMessage, HeldMessage, InboundChatContext, MessageOrigin, Page, PlainDialect, ProviderRoom,
-  ReceiverRoom, RoomFacts, RoomKind, RoomQuery, RoomsQuery,
+  ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery,
 };
 
 const ROOM: i64 = -100;
-const OWNER: i64 = 42;
+const PERSON: i64 = 42;
 
 /// A dialect that folds by saying so, and converts by marking what it read.
 struct Folding;
@@ -138,7 +138,7 @@ impl StandIn {
     let receiver = self.receiver.lock().unwrap().clone().expect("the provider was started");
     let message = HandedMessage {
       origin: MessageOrigin::Live,
-      sender_id: Some(OWNER),
+      sender_id: Some(PERSON),
       sender_name: "A Person".into(),
       sent_at: 1_760_000_000_000,
       text: text.into(),
@@ -211,19 +211,18 @@ impl ChatProvider for StandIn {
     }
   }
   async fn room(&self, room_id: i64) -> Result<Option<ProviderRoom>, ChatFailure> {
-    let owner = room_id == OWNER;
-    Ok((room_id == ROOM || owner).then(|| ProviderRoom {
+    let private = room_id == PERSON;
+    Ok((room_id == ROOM || private).then(|| ProviderRoom {
       id: room_id,
       owns: true,
       identity: Some(7),
-      kind: if owner { RoomKind::Owner } else { RoomKind::Group },
-      private_to: owner.then_some(OWNER),
-      title: (!owner).then(|| "A Room".to_owned()),
+      private_to: private.then_some(PERSON),
+      title: (!private).then(|| "A Room".to_owned()),
       modes: None,
     }))
   }
-  async fn owner_room(&self) -> Result<Option<i64>, ChatFailure> {
-    Ok(Some(OWNER))
+  async fn private_room(&self, person: i64) -> Result<Option<i64>, ChatFailure> {
+    Ok((person == PERSON).then_some(PERSON))
   }
   async fn send(&self, request: ChatSendRequest) -> Result<ChatSendResult, ChatFailure> {
     if let Some(refusal) = self.undeclared(request.send.kind().into()) {
@@ -308,13 +307,18 @@ async fn the_stand_in_answers_the_whole_contract_as_a_shared_provider() {
   assert_eq!(provider.health(), ChatHealth::ready("0.1.0"));
   let room = provider.room(ROOM).await.unwrap().expect("the stand-in knows its room");
   assert_eq!(
-    (room.owns, room.identity, room.kind, room.private_to, room.title.as_deref()),
-    (true, Some(7), RoomKind::Group, None, Some("A Room"))
+    (room.owns, room.identity, room.private_to, room.title.as_deref()),
+    (true, Some(7), None, Some("A Room"))
   );
-  let owner = provider.room(OWNER).await.unwrap().expect("the stand-in knows the owner's room");
-  assert_eq!((owner.kind, owner.private_to, owner.title), (RoomKind::Owner, Some(OWNER), None));
+  let private = provider
+    .room(PERSON)
+    .await
+    .unwrap()
+    .expect("the stand-in knows the person's private room");
+  assert_eq!((private.private_to, private.title), (Some(PERSON), None));
   assert_eq!(provider.room(-777).await.unwrap(), None);
-  assert_eq!(provider.owner_room().await.unwrap(), Some(OWNER));
+  assert_eq!(provider.private_room(PERSON).await.unwrap(), Some(PERSON));
+  assert_eq!(provider.private_room(PERSON + 1).await.unwrap(), None);
   assert_eq!(
     provider.send(text("hello", false)).await.unwrap(),
     ChatSendResult::Sent(ChatSent {

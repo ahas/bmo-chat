@@ -77,14 +77,13 @@ impl bmo_chat::ChatProvider for Stand {
       id: room_id,
       owns: true,
       identity: Some(7),
-      kind: bmo_chat::RoomKind::Group,
       private_to: None,
       title: Some("The garden".into()),
       modes: None,
     }))
   }
-  async fn owner_room(&self) -> Result<Option<i64>, bmo_chat::ChatFailure> {
-    self.asked("owner");
+  async fn private_room(&self, person: i64) -> Result<Option<i64>, bmo_chat::ChatFailure> {
+    self.asked(format!("private room of {person}"));
     Ok(Some(42))
   }
   async fn account_rooms(&self) -> Result<Vec<bmo_chat::ProviderRoom>, bmo_chat::ChatFailure> {
@@ -93,7 +92,6 @@ impl bmo_chat::ChatProvider for Stand {
       id: -100,
       owns: true,
       identity: Some(7),
-      kind: bmo_chat::RoomKind::Group,
       private_to: None,
       title: Some("The garden".into()),
       modes: None,
@@ -128,7 +126,6 @@ impl bmo_chat::ChatProvider for Stand {
       id: 42,
       owns: true,
       identity: None,
-      kind: bmo_chat::RoomKind::Group,
       private_to: Some(42),
       title: Some("A person".into()),
       modes: Some(vec![bmo_chat::ChatVoice::HumanReader]),
@@ -301,7 +298,11 @@ async fn each_tool_answers_what_the_client_answers_for_its_route() {
     ),
     ("chat_room", json!({ "roomId": -100 }), as_json(client.room(-100).await.unwrap())),
     ("chat_members", json!({ "roomId": -100 }), as_json(client.members(-100).await.unwrap())),
-    ("chat_owner", json!({}), as_json(client.owner().await.unwrap())),
+    (
+      "chat_private_room",
+      json!({ "personId": 42 }),
+      as_json(client.private_room(42).await.unwrap()),
+    ),
     (
       "chat_message_files",
       json!({ "roomId": -100, "messageId": 5, "sentAt": 1_000 }),
@@ -345,7 +346,7 @@ async fn each_tool_answers_what_the_client_answers_for_its_route() {
       "contacts for Some(77)",
       "room -100",
       "members of -100",
-      "owner",
+      "private room of 42",
       "files -100 5 Some(1000)",
       "avatars"
     ],

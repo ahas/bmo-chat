@@ -566,7 +566,7 @@ impl ChatProvider for Declaring {
   async fn room(&self, _room_id: i64) -> Result<Option<ProviderRoom>, ChatFailure> {
     Ok(None)
   }
-  async fn owner_room(&self) -> Result<Option<i64>, ChatFailure> {
+  async fn private_room(&self, _person: i64) -> Result<Option<i64>, ChatFailure> {
     Ok(None)
   }
   async fn send(&self, request: ChatSendRequest) -> Result<ChatSendResult, ChatFailure> {
