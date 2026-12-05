@@ -274,10 +274,11 @@ another person's.
   account handed and never through another way of the same person: the account signed in on the node named, or
   the person's own sign-in. Where it cannot, a send or a start is refused `account-unavailable` with its own reason, and a
   listing of rooms or of contacts fails.
-- A provider that attaches no person's account acts in its own account alone. A send, a start or a listing of
-  rooms or of contacts that carries `messengerAccount` is refused `platform` by the base without the provider being asked,
-  saying that the provider attaches no person's own account, so no call meant for a person's own account goes
-  out in another.
+- A provider that attaches no person's account acts in its own account, and in a person's account its own
+  deployment holds, only for a call that names that person's `accountId`, the number its configuration gives
+  that account. A send, a start or a listing of rooms or of contacts that carries `messengerAccount` is refused
+  `platform` by the base without the provider being asked, saying that the provider attaches no person's own
+  account, so no call meant for a person's own account goes out in another.
 
 A provider that attaches a person's own account says whose account it attached as, asked with
 `GET /attached-person` (`protocol.md`) with the person's messenger account and the account number the call is for:
