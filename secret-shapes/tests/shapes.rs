@@ -3,7 +3,7 @@
 //! stood, and ordinary words are left as they were written. Each secret-shaped value is assembled at run time,
 //! so no tracked file holds one (docs/PERSONAL-DATA.md).
 
-use bmo_secret_shapes::{Found, MARKER, Redacted, redact, shapes};
+use bmo_secret_shapes::{Found, MARKER, Redacted, redact, redact_shapes, shapes};
 
 // The words read with the crate's own marker.
 fn read(text: &str) -> Redacted<'_> {
@@ -370,4 +370,22 @@ fn a_bearer_token_and_basic_credentials_are_taken_out_and_a_placeholder_stands()
   ] {
     assert_eq!(redacted(words), words);
   }
+}
+
+#[test]
+fn a_reading_by_the_shapes_picked_leaves_what_the_others_would_take() {
+  let digest = "0123456789abcdef".repeat(4);
+  let key = format!("gh{}_{}", "p", "A1b2".repeat(9));
+  let text = format!("hash {digest} key {key}");
+  let read = redact_shapes(&text, MARKER, |shape| shape.name() == "github-token");
+
+  assert_eq!(read.text, format!("hash {digest} key {MARKER}"));
+  assert_eq!(
+    read.found,
+    vec![Found {
+      shape: "github-token",
+      runs: 1
+    }]
+  );
+  assert_eq!(redact(&text, MARKER).text, format!("hash {MARKER} key {MARKER}"));
 }

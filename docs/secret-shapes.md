@@ -37,6 +37,9 @@ The crate knows no unit and depends on nothing `bmo-*`.
   borrowed as they were where no run was found, and how many runs each shape replaced, one entry to a shape
   that replaced any, in the order the shapes are read, by the shape's name. It says nothing of a value it took
   out.
+- **`redact_shapes` reads the words by the shapes a reader picks alone,** in the list's order and answering as
+  `redact` does: a reader whose words hold runs a wide shape takes for a secret, a program's own digests in
+  sixty-four hexadecimal digits among them, reads them by the shapes it names.
 - **The marker is the reader's.** What a reader sees in a run's place is its own word; `MARKER`,
   `<redacted-secret>`, is the one a reader with no word of its own takes. A marker is to be no shape's run, so
   words read twice lose nothing more; a run that is the marker itself is never replaced.

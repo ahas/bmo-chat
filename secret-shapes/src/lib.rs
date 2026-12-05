@@ -146,10 +146,16 @@ impl Redacted<'_> {
 /// The words with each secret-shaped run replaced by `marker`, each shape read in turn over what the shapes
 /// before it left. The marker is to be no shape's run, as `MARKER` is, so words read twice lose nothing more.
 pub fn redact<'a>(text: &'a str, marker: &str) -> Redacted<'a> {
+  redact_shapes(text, marker, |_| true)
+}
+
+/// The words read as `redact` reads them, by the shapes `taken` answers for alone, in the list's order: for a
+/// reader whose words hold runs a wider shape would take for a secret, such as a program's own digests.
+pub fn redact_shapes<'a>(text: &'a str, marker: &str, taken: impl Fn(&Shape) -> bool) -> Redacted<'a> {
   let mut words = Cow::Borrowed(text);
   let mut found = vec![];
 
-  for shape in shapes() {
+  for shape in shapes().iter().filter(|shape| taken(shape)) {
     if let Some((replaced, runs)) = shape.redact(&words, marker) {
       words = Cow::Owned(replaced);
       found.push(Found {
