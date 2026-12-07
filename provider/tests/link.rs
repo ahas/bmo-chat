@@ -21,9 +21,9 @@ use bmo_chat::{
   AvatarChange, ChatCapability, ChatDialect, ChatFailure, ChatNumberRanges, ChatNumberSpace, ChatNumbering,
   ChatPatience, ChatPresence, ChatPresenceState, ChatProvider, ChatReadMode, ChatReceiver,
   ChatReceiverLink, ChatSendRequest, ChatSendResult, ChatVoice, ChatWait, ErrorCode, GatheredPatch,
-  HandedMessage, HeldMessage, InboundChatContext, LinkFailure, MessageFile, MessageOrigin, Page,
-  PersonPresence, PlainDialect, PresenceChange, ProviderRoom, ReceiverRoom, RoomFacts, RoomQuery,
-  RoomsQuery, TypingMark, WireError,
+  HandedMessage, HeldMessage, InboundChatContext, LinkFailure, MessageFile, MessageOrigin, MessageReads,
+  Page, PersonPresence, PlainDialect, PresenceChange, ProviderRoom, ReadChange, ReceiverRoom, RoomFacts,
+  RoomQuery, RoomsQuery, TypingMark, WireError,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -51,7 +51,7 @@ fn held_room() -> Value {
 
 /// A receiving side that takes every call under `/receiving` and keeps it. A hand-over is answered with the
 /// message as handed, 200 for an edit and 201 for any other origin; a gathered patch with the message holding
-/// the patch's files; word of pictures, a typing mark and a presence change each with itself; room `ROOM`
+/// the patch's files; word of pictures, a typing mark, a presence change and a read change each with itself; room `ROOM`
 /// as held and any other room as not found; and the rooms with a page of that one room.
 fn receiving(handed: Handed) -> Router {
   async fn take(
@@ -81,7 +81,7 @@ fn receiving(handed: Handed) -> Router {
         message["gathering"] = json!(false);
         Json(message).into_response()
       }
-      ("POST", "avatar-changes" | "typing-marks" | "presence-changes") => {
+      ("POST", "avatar-changes" | "typing-marks" | "presence-changes" | "read-changes") => {
         (StatusCode::CREATED, Json(body.clone())).into_response()
       }
       ("GET", "rooms") => Json(json!({ "items": [held_room()], "more": true })).into_response(),
@@ -575,7 +575,7 @@ impl ChatProvider for Declaring {
 }
 
 #[tokio::test]
-async fn a_mark_or_a_change_goes_only_while_the_provider_declares_what_hears_it() {
+async fn a_mark_a_change_or_a_read_goes_only_while_the_provider_declares_what_hears_it() {
   let handed = Handed::default();
   let listening = Listening::start(receiving(handed.clone())).await;
   let waiter = Arc::new(Recording::default());
@@ -597,14 +597,27 @@ async fn a_mark_or_a_change_goes_only_while_the_provider_declares_what_hears_it(
     }],
     whole: true,
   };
+  let reads = ReadChange {
+    via: "stand-in".into(),
+    room_id: ROOM,
+    reads: vec![MessageReads {
+      message_id: 7,
+      stamp: None,
+      readers: 2,
+    }],
+  };
   let tell = |link: ChatReceiverLink| {
-    let (mark, change) = (mark.clone(), change.clone());
+    let (mark, change, reads) = (mark.clone(), change.clone(), reads.clone());
     async move {
       link.typing_marked(mark).await.expect("a mark is never refused for being undeclared");
       link
         .presence_changed(change)
         .await
         .expect("a change is never refused for being undeclared");
+      link
+        .reads_changed(reads)
+        .await
+        .expect("a read change is never refused for being undeclared");
     }
   };
   let link = ChatReceiverLink::new(listening.base(), TOKEN).with_patience(patience(waiter.clone(), 6, 2));
@@ -616,6 +629,8 @@ async fn a_mark_or_a_change_goes_only_while_the_provider_declares_what_hears_it(
   provider.declare(&[ChatCapability::PeopleTyping]);
   tell(told.clone()).await;
   provider.declare(&[ChatCapability::Presence]);
+  tell(told.clone()).await;
+  provider.declare(&[ChatCapability::ReadCounts]);
   tell(told.clone()).await;
   drop(provider);
   tell(told).await;
@@ -641,8 +656,14 @@ async fn a_mark_or_a_change_goes_only_while_the_provider_declares_what_hears_it(
           "whole": true,
         }),
       },
+      Took {
+        method: "POST".into(),
+        path: "read-changes".into(),
+        authorization: Some(format!("Bearer {TOKEN}")),
+        body: json!({ "via": "stand-in", "roomId": ROOM, "reads": [{ "messageId": 7, "readers": 2 }] }),
+      },
     ],
-    "a link told of no provider, one declaring neither, or one no longer running sends nothing"
+    "a link told of no provider, one declaring none of them, or one no longer running sends nothing"
   );
   assert_eq!(waiter.waits(), [], "nothing was refused, so nothing waited");
 }

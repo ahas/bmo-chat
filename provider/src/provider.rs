@@ -20,7 +20,7 @@ use crate::modes::{ChatModeStanding, ChatReadMode, ChatVoice};
 use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
-  AccountQuery, AccountsQuery, AvatarChange, Deletion, HeldMessage, OwnNode, ReactionChange,
+  AccountQuery, AccountsQuery, AvatarChange, Deletion, HeldMessage, OwnNode, ReactionChange, ReadChange,
   ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 use crate::refusal::ChatRefusal;
@@ -88,6 +88,12 @@ pub trait ChatReceiver: Send + Sync {
 
   /// Whether people are reachable now. A receiving side that shows no presence passes it over.
   async fn presence_changed(&self, _change: PresenceChange) -> Result<(), ChatFailure> {
+    Ok(())
+  }
+
+  /// How many people have read messages of one room now. A receiving side that keeps no read counts passes it
+  /// over.
+  async fn reads_changed(&self, _change: ReadChange) -> Result<(), ChatFailure> {
     Ok(())
   }
 

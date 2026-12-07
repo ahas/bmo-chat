@@ -325,7 +325,7 @@
         "type": "object"
       },
       "ChatCapability": {
-        "description": "What a provider can do: the twelve verbs, and twelve answers that are not verbs.",
+        "description": "What a provider can do: the twelve verbs, and thirteen answers that are not verbs.",
         "oneOf": [
           {
             "enum": [
@@ -402,6 +402,11 @@
           {
             "const": "presence",
             "description": "The provider tells whether a person is reachable.",
+            "type": "string"
+          },
+          {
+            "const": "readCounts",
+            "description": "The provider tells how many people have read a message.",
             "type": "string"
           }
         ]

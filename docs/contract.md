@@ -121,7 +121,7 @@ whether an answer to that message can be pinned to it.
 `ChatVerb` names the twelve kinds of send: `text`, `photo`, `album`, `document`, `audio`, `voice`, `sticker`,
 `reaction`, `pin`, `typing`, `edit`, `delete`.
 
-`ChatCapability` is the twelve kinds plus twelve answers that are not sends:
+`ChatCapability` is the twelve kinds plus thirteen answers that are not sends:
 
 | Capability | Meaning |
 |---|---|
@@ -137,8 +137,9 @@ whether an answer to that message can be pinned to it.
 | `findPeople` | the provider can find people on its platform by name, beyond the contacts of its account (see "Finding people by name") |
 | `peopleTyping` | the provider tells when a person is writing in a room (see "Typing and presence") |
 | `presence` | the provider tells whether a person is reachable (see "Typing and presence") |
+| `readCounts` | the provider tells how many people have read a message (see "Read counts") |
 
-The full capability set is all twenty-four, taken from the type itself, so a reader handed a capability's name
+The full capability set is all twenty-five, taken from the type itself, so a reader handed a capability's name
 checks it against that set and keeps no list of its own. A provider declares the capabilities it has as `can`.
 A send of a kind it does not declare is refused (see Refusals).
 
@@ -684,6 +685,33 @@ restarted, or a provider back from an outage, stands on the present at once.
   taken: neither is anything a provider can repair.
 - **The account's own typing goes out as the `typing` send** (see "Sends"); no presence goes out, since a
   person's presence on a platform is set by that person's own use of it.
+
+## Read counts
+
+How many people have read a message, as the platform shows it. A read count is no message: a provider hands none
+over as one, and the receiving side keeps it beside the message it counts.
+
+- **A count is the number of people other than the message's sender who have read it.** The sender never counts,
+  so a message nobody else has read yet counts nought.
+- **A provider tells the count as its platform knows it, in that one shape.** A platform that shows how many have
+  not read a message has its provider take that from the people in the room other than the sender; one that tells
+  where each person has read up to has its provider count those past the message; one that tells only that the
+  room was read up to a message has its provider count each message up to it as read by one. Nothing outside the
+  provider reads the platform's own way.
+- **The latest count told stands.** A provider tells a message's count again as it changes, and the receiving side
+  holds the newest; it never adds counts together, nor holds the largest.
+- **A platform that tells no reads leaves its messages with no count.** Its provider declares no `readCounts` and
+  tells nothing, and nought is never told in place of not knowing.
+
+A `ReadChange` tells it: `via`, `roomId`, and `reads`, each a `MessageReads` of `messageId` and `readers`, the
+count, with `stamp` (`{senderId, sentAt}`) naming the message instead where the account knows it by no number the
+receiving side holds, as a reaction change names one.
+
+- **A provider declares `readCounts` only while the road that hears reads runs,** as it declares `peopleTyping`,
+  and the link drops a change whose capability the provider does not declare, without sending it.
+- **A provider tells only of rooms the receiving side listens to,** as it tells a typing mark.
+- **A count of a message the receiving side does not hold is passed over,** and the change still answered as
+  taken: a provider can repair nothing of it.
 
 ## Sends
 

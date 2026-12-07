@@ -909,6 +909,34 @@ macro_rules! fixtures {
         ]
       }
 
+      /// A count named by its number, one by its stamp, and one nobody else has read yet.
+      pub fn read_changes() -> Vec<ReadChange> {
+        vec![ReadChange {
+          via: "stand-in".into(),
+          room_id: -100,
+          reads: vec![
+            MessageReads {
+              message_id: 7,
+              stamp: None,
+              readers: 3,
+            },
+            MessageReads {
+              message_id: 0,
+              stamp: Some(MessageStamp {
+                sender_id: 42,
+                sent_at: 1_700_000_000_000,
+              }),
+              readers: 1,
+            },
+            MessageReads {
+              message_id: 8,
+              stamp: None,
+              readers: 0,
+            },
+          ],
+        }]
+      }
+
       /// A whole list holding every presence state, one with a moment last seen and the rest with none,
       /// and a change of one person that is not whole.
       pub fn presence_changes() -> Vec<PresenceChange> {
@@ -1204,6 +1232,7 @@ fn every_receiving_side_body_and_the_error_shape_cross_both_ways() {
   crosses("avatar change", on_provider::avatar_changes(), on_client::avatar_changes());
   crosses("typing mark", on_provider::typing_marks(), on_client::typing_marks());
   crosses("presence change", on_provider::presence_changes(), on_client::presence_changes());
+  crosses("read change", on_provider::read_changes(), on_client::read_changes());
   crosses("room query", on_provider::room_queries(), on_client::room_queries());
   crosses("receiving-side room", on_provider::receiver_rooms(), on_client::receiver_rooms());
   crosses("rooms query", on_provider::rooms_queries(), on_client::rooms_queries());
@@ -1995,6 +2024,7 @@ enum Took {
   RoomMoved(bmo_chat_client::RoomMove),
   TypingMarked(bmo_chat_client::TypingMark),
   PresenceChanged(bmo_chat_client::PresenceChange),
+  ReadsChanged(bmo_chat_client::ReadChange),
   Room(i64, bmo_chat_client::RoomQuery),
   Rooms(bmo_chat_client::RoomsQuery),
   Accounts(bmo_chat_client::AccountsQuery),
@@ -2098,6 +2128,13 @@ impl bmo_chat_client::ChatReceiver for Taker {
     change: bmo_chat_client::PresenceChange,
   ) -> Result<(), bmo_chat_client::WireError> {
     self.take(Took::PresenceChanged(change))
+  }
+
+  async fn reads_changed(
+    &self,
+    change: bmo_chat_client::ReadChange,
+  ) -> Result<(), bmo_chat_client::WireError> {
+    self.take(Took::ReadsChanged(change))
   }
 
   async fn room(
@@ -2224,6 +2261,9 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
   for change in on_provider::presence_changes() {
     link.presence_changed(change).await.unwrap();
   }
+  for change in on_provider::read_changes() {
+    link.reads_changed(change).await.unwrap();
+  }
   let asking = on_provider::room_queries().swap_remove(0);
   for room in on_provider::receiver_rooms() {
     assert_eq!(link.room(room.id, asking.clone()).await.unwrap(), Some(room));
@@ -2278,6 +2318,7 @@ async fn every_receiving_side_route_is_called_by_the_real_link_into_the_real_rou
   expected.extend(on_client::room_moves().into_iter().map(Took::RoomMoved));
   expected.extend(on_client::typing_marks().into_iter().map(Took::TypingMarked));
   expected.extend(on_client::presence_changes().into_iter().map(Took::PresenceChanged));
+  expected.extend(on_client::read_changes().into_iter().map(Took::ReadsChanged));
   let asked = on_client::room_queries().swap_remove(0);
   expected.extend(on_client::receiver_rooms().iter().map(|room| Took::Room(room.id, asked.clone())));
   expected.push(Took::Room(13, asked));

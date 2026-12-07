@@ -150,6 +150,27 @@ pub struct PersonReactions {
   pub emojis: Vec<String>,
 }
 
+/// The body of `POST /read-changes`: how many people have read messages of one room, as the platform shows it now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadChange {
+  pub via: String,
+  pub room_id: i64,
+  /// Each message counted, with its count now.
+  pub reads: Vec<MessageReads>,
+}
+
+/// One message's read count: how many people other than its sender have read it now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageReads {
+  pub message_id: i64,
+  /// The message by who sent it and when, where the account knows it by no number the receiving side holds.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub stamp: Option<MessageStamp>,
+  pub readers: u32,
+}
+
 /// The body of `POST /deletions`: messages of one room deleted on the platform.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

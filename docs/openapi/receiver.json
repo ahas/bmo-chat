@@ -763,6 +763,36 @@
           }
         ]
       },
+      "MessageReads": {
+        "description": "One message's read count: how many people other than its sender have read it now.",
+        "properties": {
+          "messageId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readers": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stamp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageStamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The message by who sent it and when, where the account knows it by no number the receiving side holds."
+          }
+        },
+        "required": [
+          "messageId",
+          "readers"
+        ],
+        "type": "object"
+      },
       "MessageStamp": {
         "description": "A message named by who sent it and the moment it was sent, as the hand-over carried them, where the account\nthat names it knows it by no number the receiving side holds.",
         "properties": {
@@ -940,6 +970,31 @@
           "messageId",
           "reactions",
           "whole"
+        ],
+        "type": "object"
+      },
+      "ReadChange": {
+        "description": "The body of `POST /read-changes`: how many people have read messages of one room, as the platform shows it now.",
+        "properties": {
+          "reads": {
+            "description": "Each message counted, with its count now.",
+            "items": {
+              "$ref": "#/components/schemas/MessageReads"
+            },
+            "type": "array"
+          },
+          "roomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "via",
+          "roomId",
+          "reads"
         ],
         "type": "object"
       },
@@ -1579,6 +1634,55 @@
         ]
       }
     },
+    "/read-changes": {
+      "post": {
+        "operationId": "createReadChanges",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadChange"
+                }
+              }
+            },
+            "description": "Created."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotReady"
+          }
+        },
+        "summary": "How many people other than each message's sender have read messages of one room now, the newest count of a message standing; a message not held is passed over.",
+        "tags": [
+          "read-changes"
+        ],
+        "x-codes": [
+          "bad-request",
+          "unauthorized",
+          "not-ready",
+          "failed"
+        ]
+      }
+    },
     "/room-moves": {
       "post": {
         "operationId": "createRoomMoves",
@@ -2061,6 +2165,9 @@
     },
     {
       "name": "presence-changes"
+    },
+    {
+      "name": "read-changes"
     }
   ],
   "x-calls": [],

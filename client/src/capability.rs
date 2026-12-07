@@ -24,7 +24,7 @@ pub enum ChatVerb {
   Delete,
 }
 
-/// What a provider can do: the twelve verbs, and twelve answers that are not verbs.
+/// What a provider can do: the twelve verbs, and thirteen answers that are not verbs.
 #[derive(
   Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema, VariantArray,
 )]
@@ -66,6 +66,8 @@ pub enum ChatCapability {
   PeopleTyping,
   /// The provider tells whether a person is reachable.
   Presence,
+  /// The provider tells how many people have read a message.
+  ReadCounts,
 }
 
 impl ChatVerb {
@@ -104,6 +106,7 @@ impl ChatCapability {
       Self::FindPeople => "find people by name",
       Self::PeopleTyping => "tell who is typing in a room",
       Self::Presence => "tell who is online",
+      Self::ReadCounts => "tell how many people read a message",
     }
   }
 }

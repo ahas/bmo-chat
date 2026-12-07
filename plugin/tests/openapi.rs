@@ -222,7 +222,7 @@ impl ChatReceiver for Takes {
 async fn every_receiving_side_route_of_the_document_is_served() {
   let router = receiver_router(Arc::new(Takes), TOKEN);
   let routes = routes(Side::Receiver);
-  assert_eq!(routes.len(), 13);
+  assert_eq!(routes.len(), 14);
   for (method, path) in routes {
     let path = path
       .replace("{roomId}", "-100")
@@ -763,6 +763,27 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
   };
   bodies.valid("post", "/presence-changes", Request, &presence);
   bodies.valid("post", "/presence-changes", Answer(201), &presence);
+  let reads = bmo_chat_client::ReadChange {
+    via: "stand-in".into(),
+    room_id: -100,
+    reads: vec![
+      bmo_chat_client::MessageReads {
+        message_id: 7,
+        stamp: None,
+        readers: 2,
+      },
+      bmo_chat_client::MessageReads {
+        message_id: 0,
+        stamp: Some(bmo_chat_client::MessageStamp {
+          sender_id: 42,
+          sent_at: 1_700_000_000_000,
+        }),
+        readers: 0,
+      },
+    ],
+  };
+  bodies.valid("post", "/read-changes", Request, &reads);
+  bodies.valid("post", "/read-changes", Answer(201), &reads);
   bodies.every_route(Side::Receiver);
 }
 

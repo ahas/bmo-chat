@@ -531,6 +531,15 @@ every reaction the message carries. Where the account knows the message by no nu
 `stamp` names it instead, `{senderId, sentAt}`, and `messageId` is not read. The answer is 201 with the change as
 taken; a message the receiving side does not hold is answered 404 `not-found`.
 
+### `POST /read-changes`
+
+How many people have read messages of one room, as `contract.md` states a read count. The body is `via`,
+`roomId`, and `reads`, a list of `{messageId, readers}` — `readers` the number of people other than the message's
+sender who have read it now — each with `stamp`, `{senderId, sentAt}`, naming the message instead where the
+account knows it by no number the receiving side holds, `messageId` then not read. The answer is 201 with the
+change as taken. A count of a message the receiving side does not hold is passed over, and the change still
+answered 201. A provider whose declaration lacks `readCounts` never calls the route: the link drops the change.
+
 ### `POST /deletions`
 
 Messages of one room deleted on the platform. The body is `via`, `roomId`, `messageIds`, and `stamps`, a list of
@@ -574,8 +583,8 @@ unknown. The answer is 201 with the change as taken. A person the receiving side
 over, and the change still answered 201. A provider whose declaration lacks `presence` never calls the route:
 the link drops the change.
 
-A receiving side that shows neither typing nor presence serves both routes all the same: bmo-chat-client's
-default takes each and passes it over.
+A receiving side that shows neither typing nor presence serves both routes all the same, and one that keeps no
+read counts serves `POST /read-changes` all the same: bmo-chat-client's default takes each and passes it over.
 
 ## The harness plugin
 

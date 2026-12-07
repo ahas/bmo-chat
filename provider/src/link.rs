@@ -22,7 +22,7 @@ use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, OwnNode, ReactionChange,
-  ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
+  ReadChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 
 /// How a wait between two offers of a request is spent. The link counts the time it has waited by the
@@ -192,8 +192,8 @@ impl ChatReceiverLink {
     self
   }
 
-  /// The link for `provider`, whose declaration as it stands at each call decides whether a typing mark or
-  /// a presence change is sent or dropped. A link never told its provider drops both.
+  /// The link for `provider`, whose declaration as it stands at each call decides whether a typing mark, a
+  /// presence change or a read change is sent or dropped. A link never told its provider drops each.
   pub fn declared_by<P: ChatProvider + 'static>(mut self, provider: &Arc<P>) -> Self {
     let provider: Weak<P> = Arc::downgrade(provider);
     self.declarer = Declarer(Some(provider));
@@ -418,6 +418,10 @@ impl ChatReceiver for ChatReceiverLink {
 
   async fn presence_changed(&self, change: PresenceChange) -> Result<(), ChatFailure> {
     self.tell(ChatCapability::Presence, "presence-changes", &change).await
+  }
+
+  async fn reads_changed(&self, change: ReadChange) -> Result<(), ChatFailure> {
+    self.tell(ChatCapability::ReadCounts, "read-changes", &change).await
   }
 
   async fn room(&self, room_id: i64, query: RoomQuery) -> Result<Option<ReceiverRoom>, ChatFailure> {

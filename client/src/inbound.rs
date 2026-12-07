@@ -26,7 +26,7 @@ use crate::parts::arrived;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, OwnNode, ReactionChange,
-  ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
+  ReadChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 
 /// What the receiving side does with what a provider hands over, and how it answers what a provider asks.
@@ -85,6 +85,12 @@ pub trait ChatReceiver: Send + Sync {
   /// Whether people are reachable now; a person held in no room is passed over. The default passes every
   /// change over, for a receiving side that shows no presence.
   async fn presence_changed(&self, _change: PresenceChange) -> Result<(), WireError> {
+    Ok(())
+  }
+
+  /// How many people have read messages of one room now, the newest count of each message standing; a message not
+  /// held is passed over. The default passes every change over, for a receiving side that keeps no read counts.
+  async fn reads_changed(&self, _change: ReadChange) -> Result<(), WireError> {
     Ok(())
   }
 
@@ -153,6 +159,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
     .route("/room-moves", post(room_moved))
     .route("/typing-marks", post(typing_marked))
     .route("/presence-changes", post(presence_changed))
+    .route("/read-changes", post(reads_changed))
     .fallback(no_route)
     .method_not_allowed_fallback(no_route)
     .layer(DefaultBodyLimit::disable())
@@ -439,5 +446,14 @@ async fn presence_changed(
 ) -> Result<(StatusCode, Json<PresenceChange>), Answer> {
   let change: PresenceChange = read(&body)?;
   served.receiver.presence_changed(change.clone()).await?;
+  Ok((StatusCode::CREATED, Json(change)))
+}
+
+async fn reads_changed(
+  State(served): State<Served>,
+  body: Bytes,
+) -> Result<(StatusCode, Json<ReadChange>), Answer> {
+  let change: ReadChange = read(&body)?;
+  served.receiver.reads_changed(change.clone()).await?;
   Ok((StatusCode::CREATED, Json(change)))
 }

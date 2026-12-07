@@ -10,8 +10,8 @@ use bmo_chat_client::{
   ChatAvatar, ChatContact, ChatDeclaration, ChatHealth, ChatMembers, ChatSendRequest, ChatSent,
   ChatStartRequest, ContactsQuery, Deletion, DialectCheck, DialectChecked, DialectRead, DialectReading,
   ErrorCode, FilesQuery, GatheredPatch, HandedMessage, HandoverQuery, MessageFile, OwnNode, Page,
-  PeopleQuery, PresenceChange, ProviderPrivateRoom, ProviderRoom, ReactionChange, ReceiverAccount,
-  ReceiverRoom, RoomMove, RoomQuery, RoomsQuery, TypingMark, WireError,
+  PeopleQuery, PresenceChange, ProviderPrivateRoom, ProviderRoom, ReactionChange, ReadChange,
+  ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery, TypingMark, WireError,
 };
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use schemars::{JsonSchema, Schema};
@@ -812,6 +812,19 @@ fn receiver_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       body: Some(generator.subschema_for::<PresenceChange>()),
       parts: false,
       answers: vec![(201, json_answer::<PresenceChange>(generator))],
+      codes: codes(true, &waits),
+    },
+    Route {
+      method: "post",
+      path: "/read-changes",
+      id: "createReadChanges",
+      tag: "read-changes",
+      summary: "How many people other than each message's sender have read messages of one room now, the \
+        newest count of a message standing; a message not held is passed over.",
+      parameters: Vec::new(),
+      body: Some(generator.subschema_for::<ReadChange>()),
+      parts: false,
+      answers: vec![(201, json_answer::<ReadChange>(generator))],
       codes: codes(true, &waits),
     },
   ]

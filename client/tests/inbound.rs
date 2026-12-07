@@ -580,7 +580,7 @@ async fn the_routes_can_be_mounted_under_a_prefix() {
 }
 
 #[tokio::test]
-async fn a_receiving_side_that_shows_neither_typing_nor_presence_takes_both_and_passes_them_over() {
+async fn a_receiving_side_that_shows_no_typing_presence_or_reads_takes_each_and_passes_it_over() {
   let desk = Arc::new(Desk::default());
   let router = router(&desk);
   let mark = json!({ "via": "stand-in", "roomId": -100, "personId": 42, "on": true, "lastsMs": null });
@@ -591,6 +591,12 @@ async fn a_receiving_side_that_shows_neither_typing_nor_presence_takes_both_and_
     "whole": false,
   });
   assert_eq!(call(&router, "POST", "/presence-changes", Some(&change)).await, (201, change));
+  let reads = json!({
+    "via": "stand-in",
+    "roomId": -100,
+    "reads": [{ "messageId": 7, "readers": 2 }],
+  });
+  assert_eq!(call(&router, "POST", "/read-changes", Some(&reads)).await, (201, reads));
   let not_a_mark = json!({ "via": "stand-in", "roomId": -100, "on": true });
   assert_eq!(call(&router, "POST", "/typing-marks", Some(&not_a_mark)).await.0, 400);
   assert_eq!(desk.taken(), [], "the default hands the stand-in nothing");
