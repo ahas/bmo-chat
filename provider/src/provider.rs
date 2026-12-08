@@ -277,6 +277,14 @@ pub trait ChatProvider: Send + Sync {
   /// is the error.
   async fn send(&self, request: ChatSendRequest) -> Result<ChatSendResult, ChatFailure>;
 
+  /// Word that the people's messenger accounts changed: a person set or removed one, or moved the node it is
+  /// read through. The receiving side tells a provider at the moment the change is saved, so the provider
+  /// re-reads the accounts list and applies it at once, with no periodic read and no wait for a miss. The
+  /// default does nothing, for a provider that reads no person's account.
+  async fn accounts_changed(&self) -> Result<(), ChatFailure> {
+    Ok(())
+  }
+
   /// The pictures and files a message carried, fetched from the platform again. A provider that supplies no
   /// fetch of its own refuses with `unsupported-capability`.
   async fn fetch_media(&self, _request: ChatMediaRequest) -> Result<ChatMediaResult, ChatFailure> {

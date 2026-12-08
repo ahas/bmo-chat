@@ -46,6 +46,7 @@ pub fn provider_router(provider: Arc<dyn ChatProvider>, token: impl Into<String>
     .route("/declaration", get(declaration))
     .route("/health", get(health))
     .route("/sends", post(send))
+    .route("/accounts-changed", post(accounts_changed))
     .route("/rooms", get(account_rooms).post(start_chat))
     .route("/contacts", get(contacts))
     .route("/people", get(people))
@@ -165,6 +166,15 @@ async fn send(
     ChatSendResult::Sent(sent) => Ok((StatusCode::CREATED, Json(sent))),
     ChatSendResult::Refused(refusal) => Err(refusal.into()),
   }
+}
+
+/// Word that the people's messenger accounts changed, told to the provider at the moment a person sets or
+/// removes one or moves its node, so the provider re-reads the accounts list and applies it at once. Answered
+/// 201 where the provider took the word.
+async fn accounts_changed(State(served): State<Served>) -> Result<StatusCode, WireError> {
+  let provider = ready(&served)?;
+  provider.accounts_changed().await?;
+  Ok(StatusCode::CREATED)
 }
 
 /// The rooms of the account the query names, or of the provider's own, as one page; refused where the provider

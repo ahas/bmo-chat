@@ -164,6 +164,15 @@ impl ChatProviderClient {
     self.post("sends", request).await
   }
 
+  /// `POST /accounts-changed`: word that the people's messenger accounts changed, so the provider re-reads the
+  /// accounts list and applies it at once. The word carries no body; the provider answers 201 where it took it.
+  pub async fn accounts_changed(&self) -> Result<(), ClientFailure> {
+    let url = self.url("accounts-changed");
+    let answer = self.exchange_with(&url, self.client.post(&url), None).await?;
+    let _ = answer.bytes().await;
+    Ok(())
+  }
+
   /// `GET /rooms`: a page of the rooms the provider's account is in, in ascending order of room number. A
   /// provider that does not declare `roomList` comes back as `ClientFailure::Answered` with
   /// `unsupported-capability`.
