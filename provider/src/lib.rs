@@ -61,5 +61,7 @@ pub use receiver_bodies::{
   ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
 pub use refusal::{ChatRefusal, MissedPicture, MissedPictureReason};
-pub use send::{AlbumItem, ChatSend, ChatSendRequest, ChatSendResult, ChatSent, ChatSticker, StickerItem};
+pub use send::{
+  AlbumItem, ChatMention, ChatSend, ChatSendRequest, ChatSendResult, ChatSent, ChatSticker, StickerItem,
+};
 pub use server::provider_router;

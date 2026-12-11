@@ -2,7 +2,7 @@
 //! comes back as it went.
 
 use bmo_chat_client::{
-  AlbumItem, ChatSend, ChatSendRequest, ChatSent, ChatSticker, ChatVerb, ChatVoice, FileItem,
+  AlbumItem, ChatMention, ChatSend, ChatSendRequest, ChatSent, ChatSticker, ChatVerb, ChatVoice, FileItem,
   MissedPicture, MissedPictureReason, StickerItem,
 };
 use serde_json::{Value, json};
@@ -42,6 +42,7 @@ fn text_with_every_field() {
       text: "**hello**".into(),
       silent: true,
       fold: true,
+      mentions: Vec::new(),
     })
   };
   crosses(
@@ -55,11 +56,33 @@ fn text_with_every_field() {
 }
 
 #[test]
+fn text_carries_the_people_it_names_as_spans_of_its_words() {
+  let request = send(ChatSend::Text {
+    text: "hi Ada ok".into(),
+    silent: false,
+    fold: false,
+    mentions: vec![ChatMention {
+      offset: 3,
+      length: 3,
+      person: 42,
+    }],
+  });
+  crosses(
+    &request,
+    json!({
+      "kind": "text", "roomId": 7,
+      "fields": { "text": "hi Ada ok", "mentions": [{ "offset": 3, "length": 3, "person": 42 }] },
+    }),
+  );
+}
+
+#[test]
 fn text_with_only_its_words() {
   let request = send(ChatSend::Text {
     text: "hello".into(),
     silent: false,
     fold: false,
+    mentions: Vec::new(),
   });
   crosses(&request, json!({ "kind": "text", "roomId": 7, "fields": { "text": "hello" } }));
 }
@@ -296,6 +319,7 @@ fn every_kind_names_itself() {
         text: String::new(),
         silent: false,
         fold: false,
+        mentions: Vec::new(),
       },
       ChatVerb::Text,
     ),

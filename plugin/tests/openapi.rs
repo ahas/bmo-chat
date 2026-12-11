@@ -15,7 +15,7 @@ use axum::response::{IntoResponse, Response};
 use bmo_chat_client::{
   AccountRoomsQuery, AlbumItem, AttachedQuery, AvatarChange, AvatarsQuery, ChatAccountWay, ChatAttached,
   ChatAvatar, ChatAvatarKind, ChatContact, ChatContactKind, ChatDeclaration, ChatDialectDeclaration,
-  ChatDialectLimits, ChatHealth, ChatMarkup, ChatMediaRequest, ChatMember, ChatMembers,
+  ChatDialectLimits, ChatHealth, ChatMarkup, ChatMediaRequest, ChatMember, ChatMembers, ChatMention,
   ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace, ChatNumbering,
   ChatProviderClient, ChatReach, ChatReadMode, ChatReceiver, ChatSend, ChatSendRequest, ChatSent,
   ChatStart, ChatStartRequest, ChatSticker, ChatVoice, ContactsQuery, DialectCheck, DialectChecked,
@@ -342,6 +342,11 @@ fn every_send() -> Vec<ChatSendRequest> {
         text: "Hello.".into(),
         silent: true,
         fold: true,
+        mentions: vec![ChatMention {
+          offset: 0,
+          length: 5,
+          person: 42,
+        }],
       })
     },
     send(ChatSend::Photo {

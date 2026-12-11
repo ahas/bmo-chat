@@ -251,6 +251,7 @@ fn text(words: &str) -> ChatSendRequest {
       text: words.into(),
       silent: false,
       fold: false,
+      mentions: Vec::new(),
     },
   )
 }

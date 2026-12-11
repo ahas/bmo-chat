@@ -47,6 +47,19 @@ pub struct StickerItem {
   pub thumbnail_url: Option<String>,
 }
 
+/// A person a text names: the span of the text that stands for them, counted in UTF-16 code units, and the
+/// person's number in the messenger.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatMention {
+  /// Where the span starts, in UTF-16 code units of the text.
+  pub offset: u32,
+  /// How long the span is, in UTF-16 code units.
+  pub length: u32,
+  /// The person's number, as the room's members carry it.
+  pub person: i64,
+}
+
 /// The kind of a send with its own fields, which cross as `kind` and `fields`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
@@ -64,6 +77,10 @@ pub enum ChatSend {
     /// Fold where the dialect can; whether to fold is the sender's decision.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     fold: bool,
+    /// People the text names, each as a span of the text a provider turns into a real mention where its
+    /// platform has one; the span's words stay as the text has them where it has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    mentions: Vec<ChatMention>,
   },
   Photo {
     image_url: String,

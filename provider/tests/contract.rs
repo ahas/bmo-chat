@@ -290,6 +290,7 @@ fn text(text: &str, fold: bool) -> ChatSendRequest {
       text: text.into(),
       silent: false,
       fold,
+      mentions: Vec::new(),
     },
   )
 }

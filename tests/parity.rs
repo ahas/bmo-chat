@@ -90,6 +90,11 @@ macro_rules! fixtures {
               text: "Hello **there**".into(),
               silent: true,
               fold: true,
+              mentions: vec![ChatMention {
+                offset: 6,
+                length: 7,
+                person: 42,
+              }],
             },
             mode: Some(ChatVoice::HumanAvatar),
             speaker: Some("helper".into()),
@@ -109,6 +114,7 @@ macro_rules! fixtures {
               text: "Just words".into(),
               silent: false,
               fold: false,
+              mentions: Vec::new(),
             },
           ),
           ChatSendRequest {

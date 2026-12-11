@@ -61,4 +61,4 @@ pub use receiver_bodies::{
   MessageStamp, NumberSpan, OwnNode, PersonReactions, ReactionChange, ReadChange, ReceiverAccount,
   ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
-pub use send::{AlbumItem, ChatSend, ChatSendRequest, ChatSent, ChatSticker, StickerItem};
+pub use send::{AlbumItem, ChatMention, ChatSend, ChatSendRequest, ChatSent, ChatSticker, StickerItem};

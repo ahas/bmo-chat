@@ -761,6 +761,34 @@
         ],
         "type": "object"
       },
+      "ChatMention": {
+        "description": "A person a text names: the span of the text that stands for them, counted in UTF-16 code units, and the\nperson's number in the messenger.",
+        "properties": {
+          "length": {
+            "description": "How long the span is, in UTF-16 code units.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Where the span starts, in UTF-16 code units of the text.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "person": {
+            "description": "The person's number, as the room's members carry it.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "offset",
+          "length",
+          "person"
+        ],
+        "type": "object"
+      },
       "ChatMessengerAccount": {
         "description": "A person's messenger account on a provider, as the person set it: their own sign-in, under `handle` where the\nplatform shows one, or the account signed in on `node`, one of their nodes.",
         "properties": {
@@ -991,6 +1019,13 @@
                   "fold": {
                     "description": "Fold where the dialect can; whether to fold is the sender's decision.",
                     "type": "boolean"
+                  },
+                  "mentions": {
+                    "description": "People the text names, each as a span of the text a provider turns into a real mention where its\nplatform has one; the span's words stay as the text has them where it has none.",
+                    "items": {
+                      "$ref": "#/components/schemas/ChatMention"
+                    },
+                    "type": "array"
                   },
                   "silent": {
                     "description": "A notice that must not buzz a phone.",
