@@ -56,6 +56,45 @@ fn text_with_every_field() {
 }
 
 #[test]
+fn text_quotes_a_part_of_the_message_it_answers() {
+  let request = ChatSendRequest {
+    quoted_passage: Some("a part of it".into()),
+    ..answering(
+      3,
+      ChatSend::Text {
+        text: "Yes".into(),
+        silent: false,
+        fold: false,
+        mentions: Vec::new(),
+      },
+    )
+  };
+  crosses(
+    &request,
+    json!({
+      "kind": "text", "roomId": 7, "fields": { "text": "Yes" },
+      "replyToMessageId": 3, "quotedPassage": "a part of it",
+    }),
+  );
+}
+
+#[test]
+fn a_send_with_no_quoted_passage_leaves_the_field_out() {
+  let request = answering(
+    3,
+    ChatSend::Text {
+      text: "Yes".into(),
+      silent: false,
+      fold: false,
+      mentions: Vec::new(),
+    },
+  );
+  let wire = serde_json::to_value(&request).expect("the value encodes");
+  assert!(wire.get("quotedPassage").is_none());
+  assert_eq!(ChatSendRequest::new(7, request.send.clone()).quoted_passage, None);
+}
+
+#[test]
 fn text_carries_the_people_it_names_as_spans_of_its_words() {
   let request = send(ChatSend::Text {
     text: "hi Ada ok".into(),

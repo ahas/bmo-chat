@@ -325,7 +325,7 @@
         "type": "object"
       },
       "ChatCapability": {
-        "description": "What a provider can do: the twelve verbs, and thirteen answers that are not verbs.",
+        "description": "What a provider can do: the twelve verbs, and fourteen answers that are not verbs.",
         "oneOf": [
           {
             "enum": [
@@ -347,6 +347,11 @@
           {
             "const": "replyTo",
             "description": "An answer can be aimed at a particular message.",
+            "type": "string"
+          },
+          {
+            "const": "quote",
+            "description": "An answer can quote a part of the message it answers.",
             "type": "string"
           },
           {
@@ -1402,6 +1407,13 @@
           },
           "prefix": {
             "description": "The words the answers carry before them in the `human-avatar` voice; ignored in any other voice.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quotedPassage": {
+            "description": "The part of the message `replyToMessageId` names that this send quotes. Taken only by a provider that\ndeclares `quote`, and only on the first part of a `text` send; ignored by every other kind.",
             "type": [
               "string",
               "null"

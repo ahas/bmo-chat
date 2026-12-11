@@ -121,11 +121,12 @@ whether an answer to that message can be pinned to it.
 `ChatVerb` names the twelve kinds of send: `text`, `photo`, `album`, `document`, `audio`, `voice`, `sticker`,
 `reaction`, `pin`, `typing`, `edit`, `delete`.
 
-`ChatCapability` is the twelve kinds plus thirteen answers that are not sends:
+`ChatCapability` is the twelve kinds plus fourteen answers that are not sends:
 
 | Capability | Meaning |
 |---|---|
 | `replyTo` | an answer can be aimed at a particular message |
+| `quote` | an answer can quote a part of the message it answers |
 | `fetchMedia` | a picture or a file can still be fetched after its message arrived |
 | `avatars` | the provider supplies profile pictures |
 | `history` | the provider can read a room's past messages back |
@@ -139,7 +140,7 @@ whether an answer to that message can be pinned to it.
 | `presence` | the provider tells whether a person is reachable (see "Typing and presence") |
 | `readCounts` | the provider tells how many people have read a message (see "Read counts") |
 
-The full capability set is all twenty-five, taken from the type itself, so a reader handed a capability's name
+The full capability set is all twenty-six, taken from the type itself, so a reader handed a capability's name
 checks it against that set and keeps no list of its own. A provider declares the capabilities it has as `can`.
 A send of a kind it does not declare is refused (see Refusals).
 
@@ -736,6 +737,9 @@ carry:
   takes it off.
 - `replyToMessageId`: the message the send answers. A provider that does not declare `replyTo` ignores it, and
   so does every kind that answers no message: `reaction`, `pin`, `typing`, `edit` and `delete`.
+- `quotedPassage`: the part of the message `replyToMessageId` names that the send quotes. A provider that does
+  not declare `quote` ignores it, and so does every kind but `text`; where the text goes out in several parts,
+  only the first carries the quote.
 - `accountId`: the account the send goes out in (see "The account a call is for").
 
 | Kind | Its `fields` |
@@ -840,6 +844,7 @@ The capability words:
 | `edit` | edit a sent message |
 | `delete` | delete a sent message |
 | `replyTo` | reply to a particular message |
+| `quote` | quote a part of the message it answers |
 | `fetchMedia` | fetch a picture or a file later |
 | `avatars` | fetch profile pictures |
 | `history` | read past messages back |

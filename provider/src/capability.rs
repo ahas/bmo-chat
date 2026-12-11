@@ -23,7 +23,7 @@ pub enum ChatVerb {
   Delete,
 }
 
-/// What a provider can do: the twelve verbs, and thirteen answers that are not verbs.
+/// What a provider can do: the twelve verbs, and fourteen answers that are not verbs.
 #[derive(
   Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, VariantArray,
 )]
@@ -43,6 +43,8 @@ pub enum ChatCapability {
   Delete,
   /// An answer can be aimed at a particular message.
   ReplyTo,
+  /// An answer can quote a part of the message it answers.
+  Quote,
   /// A picture or a file can still be fetched after its message arrived.
   FetchMedia,
   /// The provider supplies profile pictures.
@@ -94,6 +96,7 @@ impl ChatCapability {
       Self::Edit => "edit a sent message",
       Self::Delete => "delete a sent message",
       Self::ReplyTo => "reply to a particular message",
+      Self::Quote => "quote a part of the message it answers",
       Self::FetchMedia => "fetch a picture or a file later",
       Self::Avatars => "fetch profile pictures",
       Self::History => "read past messages back",

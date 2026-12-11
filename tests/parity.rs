@@ -101,6 +101,7 @@ macro_rules! fixtures {
             tag: Some("send-1".into()),
             prefix: Some("[helper] ".into()),
             reply_to_message_id: Some(41),
+            quoted_passage: Some("a part of it".into()),
             account_id: Some(77),
             messenger_account: Some(ChatMessengerAccount {
               mode: ChatAccountWay::Node,

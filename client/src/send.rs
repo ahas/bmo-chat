@@ -179,6 +179,10 @@ pub struct ChatSendRequest {
   /// that answers no message.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub reply_to_message_id: Option<i64>,
+  /// The part of the message `replyToMessageId` names that this send quotes. Taken only by a provider that
+  /// declares `quote`, and only on the first part of a `text` send; ignored by every other kind.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub quoted_passage: Option<String>,
   /// The account the send goes out in; unnamed, the provider's own.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub account_id: Option<i64>,
@@ -199,6 +203,7 @@ impl ChatSendRequest {
       tag: None,
       prefix: None,
       reply_to_message_id: None,
+      quoted_passage: None,
       account_id: None,
       messenger_account: None,
     }

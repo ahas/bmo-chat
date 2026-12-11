@@ -20,6 +20,7 @@ fn every_capability_has_its_words() {
     (ChatCapability::Edit, "edit a sent message"),
     (ChatCapability::Delete, "delete a sent message"),
     (ChatCapability::ReplyTo, "reply to a particular message"),
+    (ChatCapability::Quote, "quote a part of the message it answers"),
     (ChatCapability::FetchMedia, "fetch a picture or a file later"),
     (ChatCapability::Avatars, "fetch profile pictures"),
     (ChatCapability::History, "read past messages back"),
