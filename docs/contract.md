@@ -480,6 +480,7 @@ optional:
 | `roomTitle` | what the platform calls the room, where it says so with the message |
 | `senderUsername` | the handle of whoever said it, where the platform has handles |
 | `replyToSenderId` | who wrote the message this one answers |
+| `quotedPassage` | the words of the part of the answered message this reply quotes, given only where the sender chose that part; a reply to the whole message, or one the platform quoted for the sender, carries none |
 | `spokenText` | the words the person actually typed, where `text` carries a placeholder (the caption under a file, for example) |
 | `metadata` | the platform's own payload, opaque; nothing outside the provider reads into it |
 | `carriesFile` | whether the message carried a file |

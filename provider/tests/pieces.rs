@@ -171,6 +171,7 @@ fn a_message_with_context_room_and_files() {
       room_title: Some("A Room".into()),
       sender_username: Some("person".into()),
       reply_to_sender_id: Some(43),
+      quoted_passage: Some("the chosen part".into()),
       spoken_text: Some("the caption".into()),
       metadata: Some(json!({ "anything": [1, 2] })),
       carries_file: true,
@@ -186,7 +187,7 @@ fn a_message_with_context_room_and_files() {
   let mut wire = message_wire();
   wire["origin"] = json!("edit");
   wire["context"] = json!({
-    "roomTitle": "A Room", "senderUsername": "person", "replyToSenderId": 43, "spokenText": "the caption",
+    "roomTitle": "A Room", "senderUsername": "person", "replyToSenderId": 43, "quotedPassage": "the chosen part", "spokenText": "the caption",
     "metadata": { "anything": [1, 2] }, "carriesFile": true, "tag": "tag-1",
   });
   wire["room"] = json!({ "identity": 99, "privateTo": 42 });

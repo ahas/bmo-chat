@@ -480,7 +480,7 @@ the path's; the body is the message as `contract.md` states it:
 | `via` | string: the key of the provider that took the message in |
 | `album` | number or null |
 | `mode` | the voice of the mode that delivered it |
-| `context` | object: `roomTitle`, `senderUsername`, `replyToSenderId`, `spokenText`, `metadata` (any JSON), `carriesFile`, `tag`, each optional |
+| `context` | object: `roomTitle`, `senderUsername`, `replyToSenderId`, `quotedPassage`, `spokenText`, `metadata` (any JSON), `carriesFile`, `tag`, each optional |
 | `room` | object: `identity` (number or null), `privateTo` (number or null), each optional |
 | `files` | list of message files, each `id`, `name`, `mime`, `bytes` (base64 inline, or a part) and optionally `kind`: the files the message carries, where they are already gathered |
 | `gathering` | boolean: the provider is still gathering the message's files and sends them with a `PATCH` |

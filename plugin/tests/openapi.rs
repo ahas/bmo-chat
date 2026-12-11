@@ -665,6 +665,7 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
       room_title: Some("A room".into()),
       sender_username: Some("a_person".into()),
       reply_to_sender_id: Some(42),
+      quoted_passage: Some("the chosen part".into()),
       spoken_text: Some("said aloud".into()),
       metadata: Some(json!({ "anything": [1, "two"] })),
       carries_file: true,

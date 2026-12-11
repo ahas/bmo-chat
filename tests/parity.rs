@@ -715,6 +715,7 @@ macro_rules! fixtures {
               room_title: Some("The garden".into()),
               sender_username: Some("another".into()),
               reply_to_sender_id: Some(7001),
+              quoted_passage: Some("the chosen part".into()),
               spoken_text: Some("Look at this".into()),
               metadata: Some(json!({ "platform": { "kind": "photo", "sizes": [320, 1280] } })),
               carries_file: true,

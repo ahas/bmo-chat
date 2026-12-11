@@ -654,6 +654,13 @@
           "metadata": {
             "description": "The platform's own payload, opaque; nothing outside the provider reads into it."
           },
+          "quotedPassage": {
+            "description": "The part of the answered message this reply quotes, given only where the sender chose that part.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "replyToSenderId": {
             "format": "int64",
             "type": [

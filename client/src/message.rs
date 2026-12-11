@@ -29,6 +29,9 @@ pub struct InboundChatContext {
   pub sender_username: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub reply_to_sender_id: Option<i64>,
+  /// The part of the answered message this reply quotes, given only where the sender chose that part.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub quoted_passage: Option<String>,
   /// The words the person actually typed, where `text` carries a placeholder.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub spoken_text: Option<String>,
