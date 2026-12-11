@@ -9,12 +9,13 @@ autotests = false
 
 [dependencies]
 reqwest.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
-tokio.workspace = true
-toml.workspace = true
 
 [[test]]
 name = "main"

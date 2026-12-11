@@ -12,10 +12,9 @@ use axum::http::{StatusCode, Uri};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
-use headers::authorization::Bearer;
-use headers::{Authorization, HeaderMapExt};
 use serde::de::DeserializeOwned;
 
+use crate::admission::{Admission, Standing};
 use crate::avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 use crate::bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
@@ -33,14 +32,14 @@ use crate::parts::{Outgoing, arrived};
 use crate::provider::{ChatFailure, ChatProvider};
 use crate::send::{ChatSendRequest, ChatSendResult, ChatSent};
 
-/// The provider routes over `provider`, each answering only a request that carries `token` as its bearer
-/// token. The serving service mounts the router where it likes and supplies the token from its own
-/// configuration. No body limit is set, since a send carries its files in its body, and a file part is
+/// The provider routes over `provider`, each answering only a request that carries the admission's token as its
+/// bearer token, or the key of a unit its callers admit. The serving service mounts the router where it likes and
+/// supplies the admission from its own configuration. No body limit is set, since a send carries its files in its body, and a file part is
 /// written to the provider's spool as it arrives rather than held in memory.
-pub fn provider_router(provider: Arc<dyn ChatProvider>, token: impl Into<String>) -> Router {
+pub fn provider_router(provider: Arc<dyn ChatProvider>, admission: impl Into<Admission>) -> Router {
   let served = Served {
     provider,
-    token: token.into().into(),
+    admission: admission.into(),
   };
   Router::new()
     .route("/declaration", get(declaration))
@@ -70,7 +69,7 @@ pub fn provider_router(provider: Arc<dyn ChatProvider>, token: impl Into<String>
 #[derive(Clone)]
 struct Served {
   provider: Arc<dyn ChatProvider>,
-  token: Arc<str>,
+  admission: Admission,
 }
 
 /// A provider that failed while answering is answered `failed`, with the failure as the sentence.
@@ -83,10 +82,15 @@ impl From<ChatFailure> for WireError {
 type Answered<T> = Result<Json<T>, WireError>;
 
 async fn authorized(State(served): State<Served>, request: Request, next: Next) -> Response {
-  let bearer = request.headers().typed_get::<Authorization<Bearer>>();
-  match bearer {
-    Some(Authorization(bearer)) if bearer.token() == &*served.token => next.run(request).await,
-    _ => WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong.").into_response(),
+  match served.admission.stand(request.headers(), request.method(), request.uri().path()).await {
+    Standing::Admitted => next.run(request).await,
+    Standing::Missing => {
+      WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong.").into_response()
+    }
+    Standing::Refused => {
+      WireError::new(ErrorCode::Forbidden, "The key is known, but its unit may not make this call.")
+        .into_response()
+    }
   }
 }
 

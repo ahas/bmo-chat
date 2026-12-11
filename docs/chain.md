@@ -34,3 +34,20 @@ and reads what it answers, the same way in every unit.
 - **Which road a call travels,** as `docs/contract.md` states it for the two chat libraries: a unit on the same
   machine as the account service hands `with_road` the road of its transport, and every ask then travels the
   service's socket beside its port where one stands; by default the address carries the call as written.
+
+## The relations a unit designs
+
+- **A unit's own design is written as relations,** the grants no person gave: a unit calling another, everyone
+  reading a health route, the console acting for a person. They stand in the unit's `relations.toml`, each
+  `[[relation]]` with `subject`, `relation`, `object` and `why`, read by `read_designed`; a line with a field
+  beyond those, or missing one, is refused.
+- **`declare_relations` sends the whole list** to the account service under the unit's key, `PUT
+  /relations/designed` with `Caller-Key`, replacing what the unit declared before. A service not reached or failing
+  is `declare_when_answered`'s to ask again after a pause the unit names; a refusal is the error, since asking
+  again does not change it.
+- **The unit's key** is the file `env/identity/<namespace>.token` of the data root, read by `identity_key`.
+- **`check_caller` asks what the unit behind a key may do:** `POST /callers/check` answers the unit the key belongs
+  to, none for a key the service does not know, and whether it holds the relation on the object, for a person
+  `user:<id>` also whether it acts for them and they hold it.
+- **`opens_to_anyone`** says whether the unit's own lines give a relation to `public:anyone`, so a route open to
+  everyone, as a health route, is opened from the unit's file with the account service asked of nothing.

@@ -14,10 +14,9 @@ use axum::http::{Method, StatusCode, Uri};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post, put};
-use headers::authorization::Bearer;
-use headers::{Authorization, HeaderMapExt};
 use serde::de::DeserializeOwned;
 
+use crate::admission::{Admission, Standing};
 use crate::bodies::Page;
 use crate::error::{ErrorCode, RETRY_AFTER_SECONDS, WireError};
 use crate::file_body::FileBody;
@@ -137,14 +136,14 @@ pub trait ChatReceiver: Send + Sync {
   }
 }
 
-/// The receiving-side routes over `receiver`, each answering only a request that carries `token` as its
-/// bearer token. The serving service mounts the router where it likes and supplies the token from its own
-/// configuration. No body limit is set, since a hand-over carries its files in its body, and a file part is
+/// The receiving-side routes over `receiver`, each answering only a request that carries the admission's token as
+/// its bearer token, or the key of a unit its callers admit. The serving service mounts the router where it likes
+/// and supplies the admission from its own configuration. No body limit is set, since a hand-over carries its files in its body, and a file part is
 /// written to the receiving side's spool as it arrives rather than held in memory.
-pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>) -> Router {
+pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, admission: impl Into<Admission>) -> Router {
   let served = Served {
     receiver,
-    token: token.into().into(),
+    admission: admission.into(),
   };
   Router::new()
     .route("/rooms", get(rooms))
@@ -170,7 +169,7 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, token: impl Into<String>
 #[derive(Clone)]
 struct Served {
   receiver: Arc<dyn ChatReceiver>,
-  token: Arc<str>,
+  admission: Admission,
 }
 
 /// An answer in the error shape, with its code's status and, for `not-ready`, a `Retry-After`.
@@ -198,11 +197,17 @@ impl From<WireError> for Answer {
 type Answered<T> = Result<Json<T>, Answer>;
 
 async fn authorized(State(served): State<Served>, request: Request, next: Next) -> Response {
-  let bearer = request.headers().typed_get::<Authorization<Bearer>>();
-  match bearer {
-    Some(Authorization(bearer)) if bearer.token() == &*served.token => next.run(request).await,
-    _ => Answer(WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong."))
-      .into_response(),
+  match served.admission.stand(request.headers(), request.method(), request.uri().path()).await {
+    Standing::Admitted => next.run(request).await,
+    Standing::Missing => {
+      Answer(WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong."))
+        .into_response()
+    }
+    Standing::Refused => Answer(WireError::new(
+      ErrorCode::Forbidden,
+      "The key is known, but its unit may not make this call.",
+    ))
+    .into_response(),
   }
 }
 

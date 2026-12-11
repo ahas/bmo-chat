@@ -46,6 +46,7 @@ impl std::error::Error for ConsoleFaceError {}
 pub(crate) enum Refusal {
   Unauthorized,
   Forbidden,
+  NotAdmitted,
   NotFound,
 }
 
@@ -59,6 +60,11 @@ impl IntoResponse for Refusal {
         StatusCode::FORBIDDEN,
         "forbidden",
         "The reader's role does not allow the screen, or the owner key it needs is missing.",
+      ),
+      Self::NotAdmitted => (
+        StatusCode::FORBIDDEN,
+        "forbidden",
+        "The key is known, but its unit may not call the console face.",
       ),
       Self::NotFound => {
         (StatusCode::NOT_FOUND, "not-found", "No file of the console bundle stands at this path.")

@@ -8,6 +8,7 @@ license.workspace = true
 autotests = false
 
 [dependencies]
+async-trait.workspace = true
 axum.workspace = true
 headers.workspace = true
 jsonschema.workspace = true

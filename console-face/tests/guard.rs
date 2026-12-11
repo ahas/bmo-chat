@@ -3,6 +3,9 @@
 //! files, and a share bundle's files answered with neither; and the check of the credential a service makes on a
 //! route it guards itself (「The credential check」).
 
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::http::header::AUTHORIZATION;
@@ -12,11 +15,11 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use bmo_console_face::{
-  CONSOLE_MANIFEST_ROUTE, ConsoleCredential, OWNER_KEY_HEADER, OWNER_ROLE_HEADER, contract_terms,
-  share_reads,
+  CONSOLE_MANIFEST_ROUTE, Call, Console, ConsoleCredential, ConsoleFace, OWNER_KEY_HEADER,
+  OWNER_ROLE_HEADER, contract_terms, share_reads,
 };
 
-use crate::support::{Built, CONSOLE, bearer, face, get, pinned_release};
+use crate::support::{Built, CONSOLE, bearer, declaration, face, get, pinned_release};
 
 const SERVICE: &str = "service-token";
 
@@ -228,4 +231,70 @@ async fn the_route_the_headers_and_the_order_of_the_roles_are_bmo_ui_s_own() {
       get(&router, "/api/notes", &[("Authorization", &console), (OWNER_ROLE_HEADER, held)]).await;
     assert_eq!(status == StatusCode::OK, case["allows"] == true, "{held} for {needed}");
   }
+}
+
+/// A console that admits one key and writes down every call it was asked about.
+struct Keys {
+  admitted: &'static str,
+  asked: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl Console for Keys {
+  async fn admits(&self, key: &str, call: &Call<'_>) -> bool {
+    self.asked.lock().unwrap().push(format!("{key} {} {}", call.method, call.path));
+    key == self.admitted
+  }
+}
+
+#[tokio::test]
+async fn the_console_calling_under_a_key_is_taken_where_the_account_service_admits_it_and_refused_403_otherwise()
+ {
+  let built = Built::new("export default { routes: [] };");
+  let keys = Arc::new(Keys {
+    admitted: "sk-bmo-console",
+    asked: Mutex::new(Vec::new()),
+  });
+  let credential = ConsoleCredential::new(CONSOLE).with_console(keys.clone());
+  let face =
+    ConsoleFace::new(&declaration(json!({})), &built.bundle(), credential).expect("the face is built");
+  let router: Router = face
+    .router()
+    .merge(face.guard_screens(Router::new().route("/api/notes", route(|| async { "notes" }))));
+
+  let key = bearer("sk-bmo-console");
+  assert_eq!(get(&router, "/console-manifest", &[("Authorization", &key)]).await.0, StatusCode::OK);
+  let other = bearer("sk-bmo-other");
+  let (status, body) = get(&router, "/console-manifest", &[("Authorization", &other)]).await;
+  assert_eq!((status, code(&body).as_str()), (StatusCode::FORBIDDEN, "forbidden"));
+  assert_eq!(get(&router, "/console-manifest", &[]).await.0, StatusCode::UNAUTHORIZED);
+  let console = bearer(CONSOLE);
+  assert_eq!(
+    get(&router, "/console-manifest", &[("Authorization", &console)]).await.0,
+    StatusCode::OK
+  );
+
+  let (status, _) = get(&router, "/api/notes", &[("Authorization", &key), ("Owner-Role", "member")]).await;
+  assert_eq!(
+    status,
+    StatusCode::FORBIDDEN,
+    "the key's console is held to the manifest's role as the credential is"
+  );
+  let reader = [("Authorization", key.as_str()), ("Owner-Role", "administrator")];
+  assert_eq!(get(&router, "/api/notes", &reader).await.0, StatusCode::OK);
+  assert_eq!(
+    get(&router, "/api/notes", &[("Authorization", &other)]).await.0,
+    StatusCode::OK,
+    "another call is the service's own to judge"
+  );
+  assert_eq!(
+    *keys.asked.lock().unwrap(),
+    [
+      "sk-bmo-console GET /console-manifest",
+      "sk-bmo-other GET /console-manifest",
+      "sk-bmo-console GET /api/notes",
+      "sk-bmo-console GET /api/notes",
+      "sk-bmo-other GET /api/notes",
+    ]
+  );
 }

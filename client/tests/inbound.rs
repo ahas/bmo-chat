@@ -11,10 +11,10 @@ use axum::http::Request;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
-  AccountQuery, AccountsQuery, AvatarChange, ChatAccountWay, ChatReceiver, ChatVoice, ErrorCode,
-  GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile, MessageOrigin, OwnNode,
-  RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery, WireError,
-  receiver_router,
+  AccountQuery, AccountsQuery, Admission, AvatarChange, Call, Callers, ChatAccountWay, ChatReceiver,
+  ChatVoice, ErrorCode, GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile,
+  MessageOrigin, OwnNode, RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery,
+  RoomsQuery, WireError, receiver_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -478,6 +478,57 @@ async fn a_missing_or_wrong_token_is_answered_unauthorized_and_nothing_is_handed
     }
   }
   assert_eq!(desk.taken(), []);
+}
+
+/// Callers that admit one key and write down every call they were asked about.
+struct Keys {
+  admitted: &'static str,
+  asked: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl Callers for Keys {
+  async fn admits(&self, key: &str, call: &Call<'_>) -> bool {
+    self
+      .asked
+      .lock()
+      .unwrap()
+      .push(format!("{key} {} {} {:?}", call.method, call.path, call.acting));
+    key == self.admitted
+  }
+}
+
+#[tokio::test]
+async fn a_unit_calling_under_a_key_is_handed_over_where_its_callers_admit_it_and_refused_403_where_they_do_not()
+ {
+  let desk = Arc::new(Desk::default());
+  let keys = Arc::new(Keys {
+    admitted: "sk-bmo-admitted",
+    asked: Mutex::new(Vec::new()),
+  });
+  let router = receiver_router(desk.clone(), Admission::token(TOKEN).with_callers(keys.clone()));
+  let body = serde_json::to_vec(&message_wire("live", "said")).unwrap();
+
+  let admitted = call_raw(&router, Some("Bearer sk-bmo-admitted"), "PUT", MESSAGE, body.clone()).await;
+  assert_eq!(admitted.status, 201);
+  let taken = desk.taken();
+  assert_eq!(taken.len(), 1, "the admitted call is handed over");
+  let refused = call_raw(&router, Some("Bearer sk-bmo-refused"), "PUT", MESSAGE, body.clone()).await;
+  assert_eq!((refused.status, refused.body["code"].clone()), (403, json!("forbidden")));
+  assert_eq!(desk.taken(), taken, "a refused call hands nothing over");
+
+  let bearer = format!("Bearer {TOKEN}");
+  assert_eq!(call_raw(&router, Some(&bearer), "PUT", MESSAGE, body.clone()).await.status, 200);
+  let none = call_raw(&router, None, "PUT", MESSAGE, body).await;
+  assert_eq!((none.status, none.body["code"].clone()), (401, json!("unauthorized")));
+  assert_eq!(
+    *keys.asked.lock().unwrap(),
+    [
+      format!("sk-bmo-admitted PUT {MESSAGE} None"),
+      format!("sk-bmo-refused PUT {MESSAGE} None")
+    ],
+    "the callers are asked of the keys alone"
+  );
 }
 
 #[tokio::test]

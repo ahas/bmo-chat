@@ -5,6 +5,7 @@
 //! are stated in `docs/contract.md` and the routes in `docs/protocol.md`. This crate defines every wire shape
 //! on its own; a test at the repository root checks that they agree with the provider side's.
 
+mod admission;
 mod avatar;
 mod bodies;
 mod capability;
@@ -27,6 +28,7 @@ mod provider_client;
 mod receiver_bodies;
 mod send;
 
+pub use admission::{ACTING_ACCOUNT, Admission, Call, Callers};
 pub use avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 pub use bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,

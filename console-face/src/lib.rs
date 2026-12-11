@@ -15,5 +15,5 @@ mod schema;
 pub use bundle::BundleFolder;
 pub use error::ConsoleFaceError;
 pub use face::{CONSOLE_FILES_PREFIX, CONSOLE_MANIFEST_ROUTE, ConsoleFace};
-pub use guard::{ConsoleCredential, OWNER_KEY_HEADER, OWNER_ROLE_HEADER};
+pub use guard::{Call, Console, ConsoleCredential, OWNER_KEY_HEADER, OWNER_ROLE_HEADER};
 pub use reading::{ReadingError, contract_schema, contract_terms, read_manifest, share_reads};

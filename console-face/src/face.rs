@@ -8,7 +8,7 @@ use std::sync::Arc;
 use axum::Router;
 use axum::extract::{Path, Request, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
-use axum::http::{HeaderMap, HeaderValue};
+use axum::http::{HeaderMap, HeaderValue, Method, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -16,7 +16,7 @@ use serde_json::Value;
 
 use crate::bundle::{BundleFolder, Served};
 use crate::error::{ConsoleFaceError, Refusal};
-use crate::guard::Guard;
+use crate::guard::{Call, ConsoleCredential, Guard};
 use crate::schema;
 
 /// The route a service answers its manifest at, as the contract names it.
@@ -52,7 +52,11 @@ impl ConsoleFace {
   /// the bundle build's folder, guarded by the console's credential. A declaration naming a field the face
   /// fills, a file that cannot be read and a manifest the contract's schema refuses are each refused here,
   /// before anything is answered.
-  pub fn new(declaration: &str, bundle: &BundleFolder, credential: &str) -> Result<Self, ConsoleFaceError> {
+  pub fn new(
+    declaration: &str,
+    bundle: &BundleFolder,
+    credential: impl Into<ConsoleCredential>,
+  ) -> Result<Self, ConsoleFaceError> {
     let declared: Value = serde_json::from_str(declaration).map_err(|why| ConsoleFaceError::Malformed {
       what: "the declaration".to_owned(),
       why: format!("is not JSON: {why}"),
@@ -85,7 +89,7 @@ impl ConsoleFace {
     if !faults.is_empty() {
       return Err(ConsoleFaceError::Contract(faults));
     }
-    let guard = Guard::new(credential, &manifest);
+    let guard = Guard::new(credential.into(), &manifest);
     Ok(Self {
       inner: Arc::new(Inner {
         manifest,
@@ -128,8 +132,17 @@ impl ConsoleFace {
   }
 }
 
-async fn manifest(State(face): State<Arc<Inner>>, headers: HeaderMap) -> Response {
-  if let Err(refusal) = face.guard.console(&headers) {
+async fn manifest(
+  State(face): State<Arc<Inner>>,
+  method: Method,
+  uri: Uri,
+  headers: HeaderMap,
+) -> Response {
+  let call = Call {
+    method: &method,
+    path: uri.path(),
+  };
+  if let Err(refusal) = face.guard.console(&headers, &call).await {
     return refusal.into_response();
   }
   let mut answer = axum::Json(face.manifest.clone()).into_response();
@@ -137,8 +150,18 @@ async fn manifest(State(face): State<Arc<Inner>>, headers: HeaderMap) -> Respons
   answer
 }
 
-async fn file(State(face): State<Arc<Inner>>, Path(name): Path<String>, headers: HeaderMap) -> Response {
-  if let Err(refusal) = face.guard.console(&headers) {
+async fn file(
+  State(face): State<Arc<Inner>>,
+  Path(name): Path<String>,
+  method: Method,
+  uri: Uri,
+  headers: HeaderMap,
+) -> Response {
+  let call = Call {
+    method: &method,
+    path: uri.path(),
+  };
+  if let Err(refusal) = face.guard.console(&headers, &call).await {
     return refusal.into_response();
   }
   if name != face.words_name
@@ -159,7 +182,11 @@ async fn file(State(face): State<Arc<Inner>>, Path(name): Path<String>, headers:
 }
 
 async fn screens(State(face): State<Arc<Inner>>, request: Request, next: Next) -> Response {
-  if face.guard.carries_console_credential(request.headers())
+  let call = Call {
+    method: request.method(),
+    path: request.uri().path(),
+  };
+  if face.guard.standing(request.headers(), &call).await.is_console()
     && !face.guard.shared(request.method(), request.uri().path())
     && let Err(refusal) = face.guard.reader(request.headers())
   {

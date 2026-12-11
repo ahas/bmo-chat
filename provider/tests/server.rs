@@ -12,12 +12,12 @@ use axum::http::Request;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat::{
-  ChatAvatar, ChatAvatarKind, ChatCapability, ChatContact, ChatContactKind, ChatDialect, ChatDialectLimits,
-  ChatFailure, ChatMarkup, ChatMediaRequest, ChatMediaResult, ChatMember, ChatMembersResult,
-  ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPicture,
-  ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend, ChatSendRequest,
-  ChatSendResult, ChatSent, ChatStart, ChatStartRequest, ChatStartResult, ChatVoice, MessageFile,
-  ProviderRoom, RETRY_AFTER_SECONDS, provider_router,
+  Admission, Call, Callers, ChatAvatar, ChatAvatarKind, ChatCapability, ChatContact, ChatContactKind,
+  ChatDialect, ChatDialectLimits, ChatFailure, ChatMarkup, ChatMediaRequest, ChatMediaResult, ChatMember,
+  ChatMembersResult, ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace,
+  ChatNumbering, ChatPicture, ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend,
+  ChatSendRequest, ChatSendResult, ChatSent, ChatStart, ChatStartRequest, ChatStartResult, ChatVoice,
+  MessageFile, ProviderRoom, RETRY_AFTER_SECONDS, provider_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -466,6 +466,55 @@ async fn every_route_and_every_unknown_path_needs_the_token() {
     }
   }
   assert_eq!(desk.asked(), Vec::<String>::new());
+}
+
+/// Callers that admit one key and write down every call they were asked about.
+struct Keys {
+  admitted: &'static str,
+  asked: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl Callers for Keys {
+  async fn admits(&self, key: &str, call: &Call<'_>) -> bool {
+    self
+      .asked
+      .lock()
+      .unwrap()
+      .push(format!("{key} {} {} {:?}", call.method, call.path, call.acting));
+    key == self.admitted
+  }
+}
+
+#[tokio::test]
+async fn a_unit_calling_under_a_key_is_answered_where_its_callers_admit_it_and_refused_403_where_they_do_not()
+ {
+  let desk = Desk::new(&[ChatCapability::Text]);
+  let keys = Arc::new(Keys {
+    admitted: "sk-bmo-admitted",
+    asked: Mutex::new(Vec::new()),
+  });
+  let router = provider_router(desk.clone(), Admission::token(TOKEN).with_callers(keys.clone()));
+
+  let admitted = answer_as(&router, Some("Bearer sk-bmo-admitted"), "GET", "/health", None).await;
+  assert_eq!(admitted.status, 200);
+  let refused = answer_as(&router, Some("Bearer sk-bmo-refused"), "POST", "/sends", text()).await;
+  assert_eq!(
+    (refused.status, refused.body["code"].clone()),
+    (403, json!("forbidden")),
+    "a key the account service does not hold for the call is refused"
+  );
+  assert_eq!(desk.asked(), Vec::<String>::new(), "a refused call reaches no provider");
+
+  let token = answer_as(&router, Some(&format!("Bearer {TOKEN}")), "GET", "/health", None).await;
+  assert_eq!(token.status, 200, "the token is still taken");
+  let none = answer_as(&router, None, "GET", "/health", None).await;
+  assert_eq!((none.status, none.body["code"].clone()), (401, json!("unauthorized")));
+  assert_eq!(
+    *keys.asked.lock().unwrap(),
+    ["sk-bmo-admitted GET /health None", "sk-bmo-refused POST /sends None"],
+    "the callers are asked of the keys alone, never of the token or of no bearer"
+  );
 }
 
 #[tokio::test]

@@ -8,7 +8,10 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, put};
-use bmo_chain::{Chain, Resolution, Subject, flag, path_of, units_of};
+use bmo_chain::{
+  Chain, Refused, Resolution, Subject, Verdict, flag, identity_key, opens_to_anyone, path_of,
+  read_designed, units_of,
+};
 use serde_json::{Value, json};
 
 // What the stand-in heard: each call's path, its Owner-Key and Declared-By headers, and its body.
@@ -168,4 +171,155 @@ async fn a_handed_road_carries_the_asks_and_the_address_carries_them_otherwise()
   on_address.abort();
   on_socket.abort();
   let _ = std::fs::remove_file(&socket);
+}
+
+// What the stand-in account service heard of the callers' routes: each call's path, its Caller-Key header and its body.
+type Callers = Arc<Mutex<Vec<(String, Option<String>, Value)>>>;
+
+async fn account_service(declare: Vec<StatusCode>) -> (Chain, Callers) {
+  let heard: Callers = Arc::default();
+  let declares = Arc::new(Mutex::new(declare.into_iter()));
+  let app = axum::Router::new()
+    .route(
+      "/callers/check",
+      axum::routing::post(|State((heard, _)): State<(Callers, _)>, Json(body): Json<Value>| async move {
+        heard.lock().unwrap().push(("check".into(), None, body.clone()));
+        let known = body["key"] == "sk-bmo-known";
+        Json(json!({ "caller": known.then_some("unit-b"), "holds": known && body["object"] == "unit-a/thing:1" }))
+      }),
+    )
+    .route(
+      "/relations/designed",
+      put(|State((heard, declares)): State<(Callers, Arc<Mutex<std::vec::IntoIter<StatusCode>>>)>, headers: HeaderMap, Json(body): Json<Value>| async move {
+        heard.lock().unwrap().push(("designed".into(), header(&headers, "Caller-Key"), body));
+        declares.lock().unwrap().next().unwrap_or(StatusCode::OK)
+      }),
+    )
+    .with_state((heard.clone(), declares));
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = format!("http://{}", listener.local_addr().unwrap());
+
+  tokio::spawn(async move { axum::serve(listener, app).await });
+
+  (Chain::new(&address, "token", "unit-a", Duration::from_secs(5)), heard)
+}
+
+#[tokio::test]
+async fn a_caller_is_checked_by_its_key_alone_or_acting_for_a_person() {
+  let (chain, heard) = account_service(vec![]).await;
+
+  let held = chain.check_caller("sk-bmo-known", "viewer", "unit-a/thing:1", None).await.unwrap();
+  assert_eq!(
+    held,
+    Verdict {
+      caller: Some("unit-b".into()),
+      holds: true
+    }
+  );
+  let acting = chain
+    .check_caller("sk-bmo-known", "viewer", "unit-a/thing:2", Some("user:5"))
+    .await
+    .unwrap();
+  assert_eq!(
+    acting,
+    Verdict {
+      caller: Some("unit-b".into()),
+      holds: false
+    }
+  );
+  let unknown = chain.check_caller("sk-bmo-other", "viewer", "unit-a/thing:1", None).await.unwrap();
+  assert_eq!(
+    unknown,
+    Verdict {
+      caller: None,
+      holds: false
+    }
+  );
+
+  let heard = heard.lock().unwrap();
+  assert_eq!(
+    heard[0].2,
+    json!({ "key": "sk-bmo-known", "relation": "viewer", "object": "unit-a/thing:1" })
+  );
+  assert_eq!(heard[1].2["for"], "user:5", "the person the call acts for is sent as `for`");
+}
+
+#[tokio::test]
+async fn relations_are_declared_under_the_unit_s_key_and_asked_again_while_the_service_fails() {
+  let (chain, heard) = account_service(vec![StatusCode::BAD_GATEWAY, StatusCode::OK]).await;
+  let lines = read_designed(
+    "[[relation]]\nsubject = \"public:anyone\"\nrelation = \"viewer\"\nobject = \"unit-a/health:root\"\nwhy = \"the deployment waits on it\"\n",
+  )
+  .unwrap();
+
+  chain.declare_when_answered("sk-bmo-a", &lines, Duration::from_millis(1)).await.unwrap();
+
+  let heard = heard.lock().unwrap();
+  assert_eq!(heard.len(), 2, "a failing service is asked again");
+  assert_eq!(heard[1].1.as_deref(), Some("sk-bmo-a"));
+  assert_eq!(heard[1].2["relations"][0]["object"], "unit-a/health:root");
+}
+
+#[tokio::test]
+async fn a_refused_declaration_is_not_asked_again() {
+  let (chain, heard) = account_service(vec![StatusCode::BAD_REQUEST]).await;
+  let lines = read_designed(
+    "[[relation]]\nsubject = \"user:*\"\nrelation = \"viewer\"\nobject = \"other/x:1\"\nwhy = \"w\"\n",
+  )
+  .unwrap();
+
+  let refused = chain
+    .declare_when_answered("sk-bmo-a", &lines, Duration::from_millis(1))
+    .await
+    .unwrap_err();
+
+  assert!(matches!(refused, Refused::Answered { status: 400, .. }));
+  assert_eq!(heard.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_relations_file_reads_each_line_and_refuses_a_field_it_does_not_know() {
+  let lines = read_designed(
+    "[[relation]]\nsubject = \"service:a\"\nrelation = \"editor\"\nobject = \"unit-a/node:*\"\nwhy = \"w\"\n",
+  )
+  .unwrap();
+  assert_eq!(lines.len(), 1);
+  assert!(
+    read_designed(
+      "[[relation]]\nsubject = \"a\"\nrelation = \"b\"\nobject = \"c/d:e\"\nwhy = \"w\"\nextra = 1\n"
+    )
+    .is_err()
+  );
+  assert!(read_designed("[[relation]]\nsubject = \"a\"\n").is_err());
+  assert_eq!(read_designed("").unwrap(), vec![]);
+}
+
+#[test]
+fn a_public_line_opens_what_it_gives_and_what_that_implies_for_the_object_or_its_kind() {
+  let lines = read_designed(
+    "[[relation]]\nsubject = \"public:anyone\"\nrelation = \"editor\"\nobject = \"unit-a/page:*\"\nwhy = \"w\"\n\n[[relation]]\nsubject = \"service:b\"\nrelation = \"viewer\"\nobject = \"unit-a/health:root\"\nwhy = \"w\"\n",
+  )
+  .unwrap();
+  assert!(opens_to_anyone(&lines, "viewer", "unit-a/page:7"));
+  assert!(opens_to_anyone(&lines, "editor", "unit-a/page:7"));
+  assert!(!opens_to_anyone(&lines, "owner", "unit-a/page:7"));
+  assert!(!opens_to_anyone(&lines, "viewer", "unit-a/other:7"));
+  assert!(
+    !opens_to_anyone(&lines, "viewer", "unit-a/health:root"),
+    "a service's line opens nothing to anyone"
+  );
+}
+
+#[test]
+fn a_key_is_read_from_the_data_root_and_an_empty_or_missing_one_is_refused() {
+  let root = std::env::temp_dir().join(format!("chain-identity-{}", std::process::id()));
+  std::fs::create_dir_all(root.join("env/identity")).unwrap();
+  std::fs::write(root.join("env/identity/unit-a.token"), "sk-bmo-a\n").unwrap();
+  std::fs::write(root.join("env/identity/unit-b.token"), "\n").unwrap();
+
+  assert_eq!(identity_key(&root, "unit-a").unwrap(), "sk-bmo-a");
+  assert!(identity_key(&root, "unit-b").is_err());
+  assert!(identity_key(&root, "unit-c").is_err());
+
+  std::fs::remove_dir_all(&root).unwrap();
 }

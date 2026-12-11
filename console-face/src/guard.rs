@@ -2,7 +2,9 @@
 //! key the console relays with it (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」).
 
 use std::fmt;
+use std::sync::Arc;
 
+use async_trait::async_trait;
 use axum::http::{HeaderMap, Method};
 use headers::authorization::Bearer;
 use headers::{Authorization, HeaderMapExt};
@@ -17,11 +19,29 @@ pub const OWNER_KEY_HEADER: &str = "Owner-Key";
 /// The header the console relays the reader's role in.
 pub const OWNER_ROLE_HEADER: &str = "Owner-Role";
 
+/// What a call to the face, or to a screen's route, asks, as the account service is asked about it.
+#[derive(Debug, Clone, Copy)]
+pub struct Call<'a> {
+  pub method: &'a Method,
+  pub path: &'a str,
+}
+
+/// The console as a unit calling under a key of its own. The serving service asks the account service whether the
+/// unit the key belongs to is the console, and may make the call.
+#[async_trait]
+pub trait Console: Send + Sync {
+  /// Whether the key's unit is the console and may make the call. A key the account service does not know, or does
+  /// not answer for, is not.
+  async fn admits(&self, key: &str, call: &Call<'_>) -> bool;
+}
+
 /// The console's credential, kept as its digest: whether a call carries it, as the face's own routes read it, for
-/// a route the console alone calls (`docs/console-face.md`, 「The credential check」).
+/// a route the console alone calls (`docs/console-face.md`, 「The credential check」). The console may also stand
+/// as a unit calling under a key of its own, which `with_console` has the account service answer for.
 #[derive(Clone)]
 pub struct ConsoleCredential {
   digest: [u8; 32],
+  console: Option<Arc<dyn Console>>,
 }
 
 impl ConsoleCredential {
@@ -29,6 +49,31 @@ impl ConsoleCredential {
   pub fn new(credential: &str) -> Self {
     Self {
       digest: digest(credential),
+      console: None,
+    }
+  }
+
+  /// The same, also taking the console under the key `console` answers for.
+  #[must_use]
+  pub fn with_console(mut self, console: Arc<dyn Console>) -> Self {
+    self.console = Some(console);
+    self
+  }
+
+  /// How a call stands: carrying the credential, a key the console is admitted by, a key it is not, or no bearer.
+  pub(crate) async fn stand(&self, headers: &HeaderMap, call: &Call<'_>) -> Standing {
+    if self.carried_by(headers) {
+      return Standing::Credential;
+    }
+    let (Some(console), Some(Authorization(sent))) =
+      (&self.console, headers.typed_get::<Authorization<Bearer>>())
+    else {
+      return Standing::Missing;
+    };
+    if console.admits(sent.token(), call).await {
+      Standing::Keyed
+    } else {
+      Standing::Refused
     }
   }
 
@@ -38,6 +83,32 @@ impl ConsoleCredential {
     headers
       .typed_get::<Authorization<Bearer>>()
       .is_some_and(|sent| digest(sent.token()) == self.digest)
+  }
+}
+
+/// How a call stands against the console's credential.
+pub(crate) enum Standing {
+  Credential,
+  Keyed,
+  Refused,
+  Missing,
+}
+
+impl Standing {
+  pub(crate) fn is_console(&self) -> bool {
+    matches!(self, Self::Credential | Self::Keyed)
+  }
+}
+
+impl From<&str> for ConsoleCredential {
+  fn from(credential: &str) -> Self {
+    Self::new(credential)
+  }
+}
+
+impl From<String> for ConsoleCredential {
+  fn from(credential: String) -> Self {
+    Self::new(&credential)
   }
 }
 
@@ -78,7 +149,7 @@ pub(crate) struct Guard {
 
 impl Guard {
   /// The guard of a manifest that already keeps the contract's schema.
-  pub fn new(credential: &str, manifest: &Value) -> Self {
+  pub fn new(credential: ConsoleCredential, manifest: &Value) -> Self {
     let role = manifest
       .get("role")
       .and_then(Value::as_str)
@@ -91,7 +162,7 @@ impl Guard {
     let share_page = !reads.is_empty();
     let shared = reads.into_iter().chain(head).filter_map(Value::as_str).map(segments).collect();
     Self {
-      credential: ConsoleCredential::new(credential),
+      credential,
       role,
       owner_key,
       share_page,
@@ -117,17 +188,18 @@ impl Guard {
     })
   }
 
-  /// Whether the call carries the console's credential.
-  pub fn carries_console_credential(&self, headers: &HeaderMap) -> bool {
-    self.credential.carried_by(headers)
+  /// How the call stands against the console's credential.
+  pub(crate) async fn standing(&self, headers: &HeaderMap, call: &Call<'_>) -> Standing {
+    self.credential.stand(headers, call).await
   }
 
-  /// The console's credential, refused 401 where the call lacks it.
-  pub fn console(&self, headers: &HeaderMap) -> Result<(), Refusal> {
-    if self.carries_console_credential(headers) {
-      Ok(())
-    } else {
-      Err(Refusal::Unauthorized)
+  /// The console's credential or its key, refused 401 where the call lacks both and 403 where its key is not the
+  /// console's.
+  pub(crate) async fn console(&self, headers: &HeaderMap, call: &Call<'_>) -> Result<(), Refusal> {
+    match self.standing(headers, call).await {
+      Standing::Credential | Standing::Keyed => Ok(()),
+      Standing::Refused => Err(Refusal::NotAdmitted),
+      Standing::Missing => Err(Refusal::Unauthorized),
     }
   }
 

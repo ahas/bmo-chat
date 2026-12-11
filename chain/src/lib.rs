@@ -5,6 +5,10 @@
 
 use std::time::Duration;
 
+mod designed;
+
+pub use designed::{CALLER_KEY, Designed, Refused, Verdict, identity_key, opens_to_anyone, read_designed};
+
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 

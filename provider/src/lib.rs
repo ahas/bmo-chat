@@ -4,6 +4,7 @@
 //! server for the provider routes and the link that hands what a room said to the receiving side. The pieces are
 //! stated in `docs/contract.md` and the routes in `docs/protocol.md`.
 
+mod admission;
 mod avatar;
 mod bodies;
 mod capability;
@@ -27,6 +28,7 @@ mod refusal;
 mod send;
 mod server;
 
+pub use admission::{ACTING_ACCOUNT, Admission, Call, Callers};
 pub use avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 pub use bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
