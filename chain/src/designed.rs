@@ -133,9 +133,7 @@ impl Chain {
     }
 
     let answer = self
-      .client
-      .post(format!("{}/callers/check", self.address))
-      .bearer_auth(&self.token)
+      .presenting(self.client.post(format!("{}/callers/check", self.address)))
       .json(&body)
       .send()
       .await

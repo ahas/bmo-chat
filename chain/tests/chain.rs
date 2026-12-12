@@ -323,3 +323,48 @@ fn a_key_is_read_from_the_data_root_and_an_empty_or_missing_one_is_refused() {
 
   std::fs::remove_dir_all(&root).unwrap();
 }
+
+// What the stand-in heard of each call: its path, its Authorization and its Caller-Key.
+type Credentials = Vec<(String, Option<String>, Option<String>)>;
+
+#[tokio::test]
+async fn a_keyed_chain_names_its_unit_on_every_ask_beside_the_token() {
+  let heard = Arc::<Mutex<Credentials>>::default();
+  let seen = heard.clone();
+  let app = axum::Router::new().fallback(move |request: axum::extract::Request| {
+    let seen = seen.clone();
+
+    async move {
+      let headers = request.headers();
+
+      seen.lock().unwrap().push((
+        request.uri().path().to_owned(),
+        header(headers, "authorization"),
+        header(headers, "caller-key"),
+      ));
+
+      Json(json!({ "caller": "a-unit", "holds": true, "value": true }))
+    }
+  });
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = format!("http://{}", listener.local_addr().unwrap());
+
+  tokio::spawn(async move { axum::serve(listener, app).await });
+
+  let chain = Chain::new(&address, "the-token", "a-unit", Duration::from_secs(5));
+  let keyed = chain.clone().keyed("the-key".to_owned());
+
+  keyed.declare(&[json!({ "key": "a.kind" })]).await.unwrap();
+  keyed.read("/units/1", Some(3)).await.unwrap();
+  keyed.check_caller("another", "viewer", "a/b:c", None).await.unwrap();
+  let _ = keyed.resolve("a.kind", Subject::Person(3)).await;
+  chain.read("/units/1", None).await.unwrap();
+  chain.keyed(String::new()).read("/units/1", None).await.unwrap();
+
+  let heard = heard.lock().unwrap().clone();
+
+  assert_eq!(heard.len(), 6, "{heard:?}");
+  assert!(heard.iter().all(|call| call.1.as_deref() == Some("Bearer the-token")), "{heard:?}");
+  assert!(heard[..4].iter().all(|call| call.2.as_deref() == Some("the-key")), "{heard:?}");
+  assert!(heard[4..].iter().all(|call| call.2.is_none()), "{heard:?}");
+}

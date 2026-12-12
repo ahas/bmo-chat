@@ -59,6 +59,8 @@ impl Answered {
 pub struct Chain {
   address: String,
   token: String,
+  /// The key of the unit asking, sent beside the token on every ask.
+  key: Option<String>,
   declared_by: String,
   wait: Duration,
   client: reqwest::Client,
@@ -70,6 +72,7 @@ impl Chain {
     Self {
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
+      key: None,
       declared_by: declared_by.to_owned(),
       wait,
       client: Self::own_builder(wait).build().unwrap_or_default(),
@@ -79,6 +82,24 @@ impl Chain {
   /// The client's builder as this library holds it: the given wait, and the address carrying the call.
   fn own_builder(wait: Duration) -> reqwest::ClientBuilder {
     reqwest::Client::builder().timeout(wait)
+  }
+
+  /// The same chain asked under the unit's `key`, which every ask carries in `Caller-Key` beside the token, so the
+  /// account service judges it by the unit's own relations; none, or an empty one, asks under the token alone.
+  #[must_use]
+  pub fn keyed(mut self, key: impl Into<Option<String>>) -> Self {
+    self.key = key.into().filter(|key| !key.is_empty());
+    self
+  }
+
+  // The request with the credentials every ask presents.
+  fn presenting(&self, request: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+    let request = request.bearer_auth(&self.token);
+
+    match &self.key {
+      Some(key) => request.header(CALLER_KEY, key),
+      None => request,
+    }
   }
 
   /// Sets the road the asks travel (`docs/chain.md`, "What it leaves to the unit"). The road is handed
@@ -110,9 +131,7 @@ impl Chain {
       body["declaredBy"] = json!(self.declared_by);
 
       let answer = self
-        .client
-        .put(format!("{}/chain/kinds/{key}", self.address))
-        .bearer_auth(&self.token)
+        .presenting(self.client.put(format!("{}/chain/kinds/{key}", self.address)))
         .json(&body)
         .send()
         .await
@@ -132,9 +151,7 @@ impl Chain {
   /// One kind resolved for a subject, `GET /chain/kinds/{key}/resolve`.
   pub async fn resolve(&self, key: &str, subject: Subject) -> Result<Resolution, String> {
     let answer = self
-      .client
-      .get(format!("{}/chain/kinds/{key}/resolve", self.address))
-      .bearer_auth(&self.token)
+      .presenting(self.client.get(format!("{}/chain/kinds/{key}/resolve", self.address)))
       .query(&[subject.query()])
       .send()
       .await
@@ -227,13 +244,13 @@ impl Chain {
     self.in_name_of(request, caller).await
   }
 
-  // A call with the service token, in the caller's name where one is named, its answer whole.
+  // A call with the unit's credentials, in the caller's name where one is named, its answer whole.
   async fn in_name_of(
     &self,
     request: reqwest::RequestBuilder,
     caller: Option<i64>,
   ) -> Result<Answered, String> {
-    let request = request.bearer_auth(&self.token);
+    let request = self.presenting(request);
     let request = match caller {
       Some(caller) => request.header("Owner-Key", caller.to_string()),
       None => request,
