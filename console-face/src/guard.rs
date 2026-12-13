@@ -60,7 +60,7 @@ impl ConsoleCredential {
     self
   }
 
-  /// How a call stands: carrying the credential, a key the console is admitted by, a key it is not, or no bearer.
+  /// How a call stands: carrying the credential, a key the console is admitted by, or neither.
   pub(crate) async fn stand(&self, headers: &HeaderMap, call: &Call<'_>) -> Standing {
     if self.carried_by(headers) {
       return Standing::Credential;
@@ -70,11 +70,7 @@ impl ConsoleCredential {
     else {
       return Standing::Missing;
     };
-    if console.admits(sent.token(), call).await {
-      Standing::Keyed
-    } else {
-      Standing::Refused
-    }
+    if console.admits(sent.token(), call).await { Standing::Keyed } else { Standing::Missing }
   }
 
   /// Whether a call carries the credential, as `Authorization: Bearer` with the scheme in any letter case.
@@ -90,7 +86,6 @@ impl ConsoleCredential {
 pub(crate) enum Standing {
   Credential,
   Keyed,
-  Refused,
   Missing,
 }
 
@@ -193,12 +188,10 @@ impl Guard {
     self.credential.stand(headers, call).await
   }
 
-  /// The console's credential or its key, refused 401 where the call lacks both and 403 where its key is not the
-  /// console's.
+  /// The console's credential or its key, refused 401 where the call carries neither.
   pub(crate) async fn console(&self, headers: &HeaderMap, call: &Call<'_>) -> Result<(), Refusal> {
     match self.standing(headers, call).await {
       Standing::Credential | Standing::Keyed => Ok(()),
-      Standing::Refused => Err(Refusal::NotAdmitted),
       Standing::Missing => Err(Refusal::Unauthorized),
     }
   }

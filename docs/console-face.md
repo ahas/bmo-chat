@@ -71,9 +71,9 @@ held by the reading through bmo-ui's release below.
   scheme in any letter case as HTTP reads it. Any other token, the service's own among them, is refused 401
   `unauthorized`, as is a call with none.
 - **The console under a key of its own.** A service may hand the credential a console the account service answers
-  for; a bearer that is not the credential is then asked of it with the call's method and path, and a key it does
-  not admit is refused 403 `forbidden`. A call so admitted is held to the manifest's role and owner key as the
-  credential's is.
+  for; a bearer that is not the credential is then asked of it with the call's method and path, and one it does
+  not admit is refused 401 `unauthorized` like any other. A call so admitted is held to the manifest's role and
+  owner key as the credential's is.
 - **The role and the owner key.** The module, the stylesheet and every file beside them are refused 403
   `forbidden` where `Owner-Role` is missing or does not allow the manifest's role, or where the manifest asks
   for the owner key and `Owner-Key` is missing. A manifest that names a share read has them answered with

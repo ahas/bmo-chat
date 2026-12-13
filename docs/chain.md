@@ -9,7 +9,8 @@ and reads what it answers, the same way in every unit.
 
 - **A unit's chain** is the service's address, the service token, and the unit's own name, which every kind it
   declares and every value it writes names as the unit that declared it. A unit that names no address asks
-  nothing, and `named` says so.
+  nothing, and `named` says so. A unit holding a key of its own hands it to `keyed`, and every ask of the chain
+  and of `check_caller` then carries it in `Caller-Key` beside the token.
 - **Its kinds are declared** with `declare`, each the unit's own body for it, `PUT /chain/kinds/{key}`, its
   `declaredBy` set to the unit's name. The first refusal or failure is the error.
 - **A kind is resolved** for a person or a unit with `resolve`, `GET /chain/kinds/{key}/resolve`, and reads as one

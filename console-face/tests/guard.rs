@@ -266,7 +266,8 @@ async fn the_console_calling_under_a_key_is_taken_where_the_account_service_admi
   assert_eq!(get(&router, "/console-manifest", &[("Authorization", &key)]).await.0, StatusCode::OK);
   let other = bearer("sk-bmo-other");
   let (status, body) = get(&router, "/console-manifest", &[("Authorization", &other)]).await;
-  assert_eq!((status, code(&body).as_str()), (StatusCode::FORBIDDEN, "forbidden"));
+  // A key not admitted is refused as the service's own token is, which a deployment's console probe holds to 401.
+  assert_eq!((status, code(&body).as_str()), (StatusCode::UNAUTHORIZED, "unauthorized"));
   assert_eq!(get(&router, "/console-manifest", &[]).await.0, StatusCode::UNAUTHORIZED);
   let console = bearer(CONSOLE);
   assert_eq!(
