@@ -70,7 +70,11 @@ impl ConsoleCredential {
     else {
       return Standing::Missing;
     };
-    if console.admits(sent.token(), call).await { Standing::Keyed } else { Standing::Missing }
+    if console.admits(sent.token(), call).await {
+      Standing::Keyed
+    } else {
+      Standing::Missing
+    }
   }
 
   /// Whether a call carries the credential, as `Authorization: Bearer` with the scheme in any letter case.
