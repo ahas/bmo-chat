@@ -48,7 +48,7 @@ pub use media::{ChatMediaRequest, FilesQuery};
 pub use members::{ChatMember, ChatMembers};
 pub use message::{
   ChatFileKind, FileItem, GatheredPatch, HandedMessage, InboundChatContext, MessageFile, MessageLine,
-  MessageOrigin, RoomFacts,
+  MessageOrigin, MessagePlace, RoomFacts,
 };
 pub use missed::{MissedPicture, MissedPictureReason};
 pub use modes::{ChatModeStanding, ChatReach, ChatReadMode, ChatVoice};

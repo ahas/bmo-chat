@@ -8,8 +8,8 @@ use bmo_chat_client::{
   ChatDialectDeclaration, ChatDialectLimits, ChatFileKind, ChatHealth, ChatMarkup, ChatModeStanding,
   ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPresenceState, ChatReach,
   ChatReadMode, ChatVerb, ChatVoice, ErrorCode, FilesQuery, GatheredPatch, HandedMessage,
-  InboundChatContext, MessageFile, MessageOrigin, Page, ProviderPrivateRoom, ProviderRoom, ReceiverRoom,
-  RoomFacts, RoomQuery, RoomsQuery, TYPING_MARK_LASTS_MS, TypingMark, WireError,
+  InboundChatContext, MessageFile, MessageOrigin, MessagePlace, Page, ProviderPrivateRoom, ProviderRoom,
+  ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery, TYPING_MARK_LASTS_MS, TypingMark, WireError,
 };
 use serde_json::{Value, json};
 
@@ -180,6 +180,13 @@ fn a_message_with_context_room_and_files() {
       metadata: Some(json!({ "anything": [1, 2] })),
       carries_file: true,
       tag: Some("tag-1".into()),
+      place: Some(MessagePlace {
+        latitude: 37.5,
+        longitude: 127.25,
+        live: true,
+        title: Some("A Place".into()),
+        address: Some("1 A Street".into()),
+      }),
     },
     room: RoomFacts {
       identity: Some(99),
@@ -193,11 +200,24 @@ fn a_message_with_context_room_and_files() {
   wire["context"] = json!({
     "roomTitle": "A Room", "senderUsername": "person", "replyToSenderId": 43, "quotedPassage": "the chosen part", "spokenText": "the caption",
     "metadata": { "anything": [1, 2] }, "carriesFile": true, "tag": "tag-1",
+    "place": { "latitude": 37.5, "longitude": 127.25, "live": true, "title": "A Place", "address": "1 A Street" },
   });
   wire["room"] = json!({ "identity": 99, "privateTo": 42 });
   wire["files"] =
     json!([{ "id": "file-1", "name": "a.png", "mime": "image/png", "bytes": "iVA=", "kind": "photo" }]);
   crosses(&message, wire);
+}
+
+#[test]
+fn a_place_the_platform_does_not_name_crosses_as_its_coordinates_and_whether_it_is_live() {
+  let place = MessagePlace {
+    latitude: -33.5,
+    longitude: -70.25,
+    live: false,
+    title: None,
+    address: None,
+  };
+  crosses(&place, json!({ "latitude": -33.5, "longitude": -70.25, "live": false }));
 }
 
 #[test]

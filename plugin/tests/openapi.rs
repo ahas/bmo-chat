@@ -675,6 +675,13 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_receivi
       metadata: Some(json!({ "anything": [1, "two"] })),
       carries_file: true,
       tag: Some("echo-1".into()),
+      place: Some(bmo_chat_client::MessagePlace {
+        latitude: 37.5,
+        longitude: 127.25,
+        live: false,
+        title: Some("A place".into()),
+        address: Some("1 A Street".into()),
+      }),
     },
     room: RoomFacts {
       identity: Some(7),

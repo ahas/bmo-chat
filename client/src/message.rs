@@ -43,6 +43,24 @@ pub struct InboundChatContext {
   /// The opaque tag of the send this message is the platform's echo of.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub tag: Option<String>,
+  /// The place the message shares, where `text` carries a placeholder.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub place: Option<MessagePlace>,
+}
+
+/// A place a message shares.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MessagePlace {
+  pub latitude: f64,
+  pub longitude: f64,
+  /// The sender shares where they are as they move.
+  pub live: bool,
+  /// The place's name, where the platform names it.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub title: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub address: Option<String>,
 }
 
 /// What the provider already knows of the room a hand-over came from.

@@ -727,6 +727,13 @@ macro_rules! fixtures {
               metadata: Some(json!({ "platform": { "kind": "photo", "sizes": [320, 1280] } })),
               carries_file: true,
               tag: Some("send-1".into()),
+              place: Some(MessagePlace {
+                latitude: 37.5,
+                longitude: 127.25,
+                live: true,
+                title: Some("The garden gate".into()),
+                address: Some("1 Garden Road".into()),
+              }),
             },
             room: RoomFacts {
               identity: Some(7001),

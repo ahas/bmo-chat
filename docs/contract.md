@@ -486,6 +486,10 @@ optional:
 | `metadata` | the platform's own payload, opaque; nothing outside the provider reads into it |
 | `carriesFile` | whether the message carried a file |
 | `tag` | the opaque tag of the send this message is the platform's echo of, where the send gave one |
+| `place` | the place the message shares, a `MessagePlace`, where `text` holds the placeholder |
+
+A `MessagePlace` is `latitude` and `longitude`, in degrees, `live`, whether the sender shares where they are as
+they move, and, each only where the platform names it, `title`, the place's name, and `address`.
 
 ### Room facts
 

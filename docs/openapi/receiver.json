@@ -654,6 +654,17 @@
           "metadata": {
             "description": "The platform's own payload, opaque; nothing outside the provider reads into it."
           },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessagePlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place the message shares, where `text` carries a placeholder."
+          },
           "quotedPassage": {
             "description": "The part of the answered message this reply quotes, given only where the sender chose that part.",
             "type": [
@@ -769,6 +780,42 @@
             "type": "string"
           }
         ]
+      },
+      "MessagePlace": {
+        "description": "A place a message shares.",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "live": {
+            "description": "The sender shares where they are as they move.",
+            "type": "boolean"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "title": {
+            "description": "The place's name, where the platform names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "live"
+        ],
+        "type": "object"
       },
       "MessageReads": {
         "description": "One message's read count: how many people other than its sender have read it now.",
