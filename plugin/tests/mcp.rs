@@ -3,6 +3,7 @@
 //! address through the client, behind the token. The command runs as its own process, spoken to over its pipes, and is taken
 //! down before each test ends.
 
+use std::collections::BTreeSet;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -251,11 +252,24 @@ async fn the_server_starts_and_lists_exactly_the_twelve_tools_each_standing_alon
     for schema in [&tool["inputSchema"], &tool["outputSchema"]] {
       assert_eq!(schema["type"], "object", "{name}");
       let mut references = Vec::new();
-      collect_references(schema, &mut references);
-      for reference in references {
+      let mut outside = schema.clone();
+      let defined: BTreeSet<String> = outside
+        .as_object_mut()
+        .unwrap()
+        .remove("$defs")
+        .map_or_else(BTreeSet::new, |defs| defs.as_object().unwrap().keys().cloned().collect());
+      collect_references(&outside, &mut references);
+      let mut reached = BTreeSet::new();
+      while let Some(reference) = references.pop() {
         let pointer = reference.strip_prefix('#').expect("a reference stays within the schema");
-        assert!(schema.pointer(pointer).is_some(), "{name}: {reference} stands inside the schema");
+        let found = schema
+          .pointer(pointer)
+          .unwrap_or_else(|| panic!("{name}: {reference} stands inside the schema"));
+        if reached.insert(reference.rsplit('/').next().unwrap().to_owned()) {
+          collect_references(found, &mut references);
+        }
       }
+      assert_eq!(reached, defined, "{name}: the definitions are exactly those its references reach");
     }
   }
 }
