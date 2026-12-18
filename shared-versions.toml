@@ -172,9 +172,9 @@ zmij = "1.0.23"
 # The release of each package a consumer moves onto: the version, the packed file the package's release verb
 # wrote for it, and that file's sha256 as the package's own ledger holds it.
 [packages.bmo-ui]
-version = "1.1.0-0.nightly.20261218"
-file = "bmo-ui-1.1.0-0.nightly.20261218.tgz"
-sha256 = "d4930f591a0c497fb9434388f27a9963d5876daf0f7aa82cba2e999808f2ac1b"
+version = "1.1.0-0.nightly.20261218.2"
+file = "bmo-ui-1.1.0-0.nightly.20261218.2.tgz"
+sha256 = "f190d4bc0cdd09fc05028d9642f748efd9fc043b36b256520936067c49027966"
 
 # The earlier releases each pinned release stays compatible with, from the bound its ledger line names up,
 # which a consumer that needs nothing of the pinned release may still vendor, each as the pin is written. A
@@ -521,3 +521,8 @@ sha256 = "6880f0b9b8eeec8115005ca9e323f398937f2596303f32584c2b562144cf88cd"
 version = "1.1.0-0.nightly.20261215"
 file = "bmo-ui-1.1.0-0.nightly.20261215.tgz"
 sha256 = "1f7eaa75dc6d48c807008442cc5c334d890c252e8952f385ae3b8010a2e1e316"
+
+[[compatible.bmo-ui]]
+version = "1.1.0-0.nightly.20261218"
+file = "bmo-ui-1.1.0-0.nightly.20261218.tgz"
+sha256 = "d4930f591a0c497fb9434388f27a9963d5876daf0f7aa82cba2e999808f2ac1b"
