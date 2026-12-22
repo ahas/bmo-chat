@@ -123,6 +123,7 @@ async fn the_provider_routes_are_exactly_those_the_client_calls() {
     client.declaration().await.err(),
     client.health().await.err(),
     client.send(&send).await.err(),
+    client.accounts_changed().await.err(),
     client.account_rooms(&AccountRoomsQuery::default()).await.err(),
     client
       .start_chat(&ChatStartRequest::new(ChatStart::OneToOne { contact_id: 42 }))
@@ -305,7 +306,15 @@ impl Bodies {
     assert!(!validator.is_valid(&body), "{method} {path} {part:?} takes {body}");
   }
 
-  /// Every route of the document had a body checked.
+  /// A route whose answer carries nothing.
+  fn empty(&mut self, method: &str, path: &str, status: u16) {
+    let answer = &self.document["paths"][path][method]["responses"][status.to_string()];
+    assert!(answer.is_object(), "{method} {path} answers {status}");
+    assert!(answer.get("content").is_none(), "{method} {path} answers no content: {answer}");
+    *self.checked.entry((method.to_uppercase(), path.to_owned())).or_default() += 1;
+  }
+
+  /// Every route of the document had its answer checked.
   fn every_route(self, side: Side) {
     let checked: BTreeSet<(String, String)> = self.checked.keys().cloned().collect();
     assert_eq!(checked, routes(side), "a body was checked for every route");
@@ -617,6 +626,7 @@ fn every_body_the_client_crate_writes_is_valid_against_the_schema_of_its_provide
   bodies.valid("get", "/avatars", Answer(200), &avatars);
   bodies.bytes("get", "/rooms/{roomId}/avatar", "image/*");
   bodies.bytes("get", "/people/{personId}/avatar", "image/*");
+  bodies.empty("post", "/accounts-changed", 201);
   bodies.every_route(Side::Provider);
 }
 

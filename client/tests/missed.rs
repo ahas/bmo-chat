@@ -1,34 +1,8 @@
 //! Each missed-picture reason is its fixed English sentence and its matchable code, and crosses the wire with
-//! both; each capability has the words a provider's refusal of it says.
+//! both.
 
-use bmo_chat_client::{ChatCapability, MissedPictureReason};
+use bmo_chat_client::MissedPictureReason;
 use serde_json::json;
-
-#[test]
-fn every_capability_has_its_words() {
-  let words = [
-    (ChatCapability::Text, "send a message"),
-    (ChatCapability::Photo, "send a photo"),
-    (ChatCapability::Album, "send an album of photos"),
-    (ChatCapability::Document, "send a file"),
-    (ChatCapability::Audio, "send an audio file"),
-    (ChatCapability::Voice, "send a voice message"),
-    (ChatCapability::Sticker, "send a sticker"),
-    (ChatCapability::Reaction, "react to a message"),
-    (ChatCapability::Pin, "pin a message"),
-    (ChatCapability::Typing, "show a typing indicator"),
-    (ChatCapability::Edit, "edit a sent message"),
-    (ChatCapability::Delete, "delete a sent message"),
-    (ChatCapability::ReplyTo, "reply to a particular message"),
-    (ChatCapability::Quote, "quote a part of the message it answers"),
-    (ChatCapability::FetchMedia, "fetch a picture or a file later"),
-    (ChatCapability::Avatars, "fetch profile pictures"),
-    (ChatCapability::History, "read past messages back"),
-  ];
-  for (capability, said) in words {
-    assert_eq!(capability.words(), said);
-  }
-}
 
 #[test]
 fn every_missed_picture_reason() {

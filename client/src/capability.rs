@@ -80,38 +80,6 @@ impl ChatVerb {
 impl ChatCapability {
   /// The full capability set, in declaration order, taken from the type itself.
   pub const ALL: &'static [Self] = <Self as VariantArray>::VARIANTS;
-
-  /// What the capability is in the words a person reads, as the middle of a sentence.
-  pub fn words(self) -> &'static str {
-    match self {
-      Self::Text => "send a message",
-      Self::Photo => "send a photo",
-      Self::Album => "send an album of photos",
-      Self::Document => "send a file",
-      Self::Audio => "send an audio file",
-      Self::Voice => "send a voice message",
-      Self::Sticker => "send a sticker",
-      Self::Reaction => "react to a message",
-      Self::Pin => "pin a message",
-      Self::Typing => "show a typing indicator",
-      Self::Edit => "edit a sent message",
-      Self::Delete => "delete a sent message",
-      Self::ReplyTo => "reply to a particular message",
-      Self::Quote => "quote a part of the message it answers",
-      Self::FetchMedia => "fetch a picture or a file later",
-      Self::Avatars => "fetch profile pictures",
-      Self::History => "read past messages back",
-      Self::RoomList => "list the rooms of its account",
-      Self::ContactList => "list the contacts of its account",
-      Self::MemberList => "list the members of a room",
-      Self::StartChat => "start a conversation with a contact",
-      Self::StartGroup => "start a group conversation",
-      Self::FindPeople => "find people by name",
-      Self::PeopleTyping => "tell who is typing in a room",
-      Self::Presence => "tell who is online",
-      Self::ReadCounts => "tell how many people read a message",
-    }
-  }
 }
 
 impl From<ChatVerb> for ChatCapability {

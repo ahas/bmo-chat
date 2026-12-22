@@ -21,7 +21,7 @@ flowchart TD
 
 - **One declaration**, a JSON object holding every manifest field the service decides: everything the
   contract's manifest names but `layer`, `layerUses`, `bundle`, `stylesheet` and `words`. A declaration that names one of
-  those four is refused, since the crate fills them.
+  those five is refused, since the crate fills them.
 - **The bundle build's folder**, as bmo-ui's bundle build writes it: the module, the stylesheet where the bundle
   has one, the chunks and other files the module loads, `layer.json`, and the words file. The service names
   the module's, the stylesheet's and the words' file names; every other file of the folder is a file the module

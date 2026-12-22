@@ -300,6 +300,9 @@ impl ChatProvider for Desk {
       ChatStart::Group { title, .. } => ChatStartResult::Started(room(-300, &title, None)),
     })
   }
+  async fn accounts_changed(&self) -> Result<(), ChatFailure> {
+    self.ask("accounts changed".into())
+  }
   async fn send(&self, request: ChatSendRequest) -> Result<ChatSendResult, ChatFailure> {
     let what = match &request.send {
       ChatSend::Document { bytes, .. } => format!("send a document of {} bytes", bytes.size().await?),
@@ -426,6 +429,7 @@ fn routes() -> Vec<(&'static str, String, Option<Value>)> {
     ("GET", "/declaration".into(), None),
     ("GET", "/health".into(), None),
     ("POST", "/sends".into(), text()),
+    ("POST", "/accounts-changed".into(), None),
     ("GET", "/rooms".into(), None),
     ("POST", "/rooms".into(), Some(json!({ "contactId": 5 }))),
     ("GET", "/contacts".into(), None),

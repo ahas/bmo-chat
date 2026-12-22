@@ -70,11 +70,8 @@ way carries null. Messages carry no range: a message is numbered within its room
 never meet where their rooms do not.
 
 Two providers' ranges of the same space never overlap, so no number one provider gives out is ever another's.
-bmo-chat-client checks a numbering on its own (an `assigned` space without a range, a range for a space that
-is not `assigned`, a range whose `first` is above its `last`) and against another provider's (a range of the
-same space that overlaps). The receiving side takes in no provider whose numbering fails either check. The
-protocol is told no platform's native numbers, so keeping a range clear of them is the provider's own choice
-of range.
+The protocol is told no platform's native numbers, so keeping a range clear of them is the provider's own
+choice of range.
 
 How a provider assigns numbers within its range, and where it keeps them, is the provider's own.
 
@@ -818,6 +815,7 @@ matches on the code and shows the sentence.
 | `speaker-unnumbered` | 422 | `label`, `speaker` | "{label} has no number for {speaker}, so it cannot send in that name." |
 | `not-ready` | 503 | `label` | "{label} is not ready yet." |
 | `read-only` | 422 | `label`, `detail` | "{label}: {detail}", for a room that is read and takes no words in the voice the send names |
+| `account-required` | 422 | `label`, `detail` | "{label}: {detail}", for a call that is for a person and names no account of theirs, so it would act in another's |
 | `account-unavailable` | 422 | `label`, `detail` | "{label}: {detail}", for an account the call is for that cannot be spoken in now: signed out, attached nowhere or out of reach |
 | `unchangeable` | 422 | `label`, `detail` | "{label}: {detail}", for a message the provider does not change in the voice the call names |
 | `too-large` | 413 | `label`, `detail` | "{label}: {detail}", for a file larger than the provider carries |
@@ -857,8 +855,10 @@ The capability words:
 | `memberList` | list the members of a room |
 | `startChat` | start a conversation with a contact |
 | `startGroup` | start a group conversation |
+| `findPeople` | find people by name |
 | `peopleTyping` | tell who is typing in a room |
 | `presence` | tell who is online |
+| `readCounts` | tell how many people read a message |
 
 `MissedPictureReason`, the `reason` of a missed picture:
 

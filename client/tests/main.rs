@@ -5,7 +5,6 @@ mod bodies;
 mod dependencies;
 mod inbound;
 mod missed;
-mod numbering;
 mod pieces;
 mod provider_client;
 mod send;

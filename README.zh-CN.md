@@ -13,6 +13,7 @@
 | `bmo-chat-plugin` | `plugin/` | 编码 harness | `bmo-chat` 命令（其 `mcp` 子命令为任意提供方通过 MCP 提供 harness 工具）、`bmo-chat` skill 以及 OpenAPI 文档 |
 | `bmo-console-face` | `console-face/` | 自带控制台界面的服务 | 依照 bmo-ui 控制台契约的清单、包文件及其防护，以及供测试使用的、通过 bmo-ui 发布版本读取清单的功能 |
 | `bmo-secret-shapes` | `secret-shapes/` | 保存或转发人或代理所写文字的单元 | 秘密值的书写形式列表，以及将这类片段替换为读取方标记的功能 |
+| `bmo-chain` | `chain/` | 判断人或单元可以做什么的单元 | 账户服务委托链的客户端：声明其种类，为人或单元解析某一种类，以调用者的名义读取或写入链接条目 |
 
 各个库之间互不依赖。每个库各自定义线上格式，由根 package 的测试检查两端是否一致。插件只依赖 bmo-chat-client。
 
@@ -25,6 +26,7 @@
 - `docs/presence.md`：在线状态与输入提示，即此刻谁在房间里输入、此刻能联系到谁，以及接收端和控制台如何处理它们。
 - `docs/console-face.md`：控制台界面从服务获取什么、补充什么、响应什么。
 - `docs/secret-shapes.md`：秘密形式列表、读取顺序，以及读取功能接收什么、响应什么。
+- `docs/chain.md`：委托链客户端向账户服务请求什么，以及哪些事留给发问的单元。
 - `docs/conventions.md`：所有 bmo 仓库遵循的通用线上格式、API 设计以及上下游规则。
 - `docs/PERSONAL-DATA.md`：绝不能进入仓库的个人数据，以及在每个文件中查找它的检查。
 
@@ -35,7 +37,7 @@
 
 ## 目录结构
 
-- `provider/`、`client/`、`plugin/`、`console-face/`、`secret-shapes/`：五个 crate，各自拥有自己的 `src/` 和 `tests/`。
+- `provider/`、`client/`、`plugin/`、`console-face/`、`secret-shapes/`、`chain/`：六个 crate，各自拥有自己的 `src/` 和 `tests/`。
 - `tests/`：跨整个仓库的检查，作为根 package 的测试运行。
 - `shared-versions.toml`：所有 Rust 单元以同一版本、同一 feature 组合使用的注册表 crate，它们所依赖的版本，以及所有
   使用方内置的唯一 bmo-ui 发布版本（`docs/conventions.md`，「Shared versions」）。

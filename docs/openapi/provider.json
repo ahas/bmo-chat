@@ -2181,6 +2181,34 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/accounts-changed": {
+      "post": {
+        "operationId": "createAccountsChanged",
+        "responses": {
+          "201": {
+            "description": "Created."
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failed"
+          },
+          "503": {
+            "$ref": "#/components/responses/NotReady"
+          }
+        },
+        "summary": "Word that the people's messenger accounts changed, so the provider reads the accounts list again and applies it at once. Neither the request nor the answer has a body.",
+        "tags": [
+          "accounts"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "not-ready",
+          "failed"
+        ]
+      }
+    },
     "/attached-person": {
       "get": {
         "operationId": "getAttachedPerson",
@@ -3405,6 +3433,9 @@
     },
     {
       "name": "sends"
+    },
+    {
+      "name": "accounts"
     },
     {
       "name": "rooms"

@@ -6,12 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use bmo_chat::{
-  AvatarChange, ChatCapability, ChatDialect, ChatDialectLimits, ChatFailure, ChatHealth, ChatMarkup,
-  ChatMediaRequest, ChatMediaResult, ChatModeStanding, ChatNumberRange, ChatNumberRanges, ChatNumberSpace,
-  ChatNumbering, ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend,
-  ChatSendRequest, ChatSendResult, ChatSent, ChatSticker, ChatVerb, ChatVoice, ErrorCode, GatheredPatch,
-  HandedMessage, HeldMessage, InboundChatContext, MessageOrigin, Page, PlainDialect, ProviderRoom,
-  ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery,
+  ChatCapability, ChatDialect, ChatDialectLimits, ChatFailure, ChatHealth, ChatMarkup, ChatMediaRequest,
+  ChatMediaResult, ChatModeStanding, ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering,
+  ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend, ChatSendRequest,
+  ChatSendResult, ChatSent, ChatSticker, ChatVerb, ChatVoice, ErrorCode, PlainDialect, ProviderRoom,
 };
 
 const ROOM: i64 = -100;
@@ -111,8 +109,6 @@ struct StandIn {
   label: &'static str,
   can: BTreeSet<ChatCapability>,
   dialect: Box<dyn ChatDialect>,
-  receiver: Mutex<Option<Arc<dyn ChatReceiver>>>,
-  started: Mutex<Vec<ChatVoice>>,
   sent: Mutex<Vec<String>>,
 }
 
@@ -123,37 +119,12 @@ impl StandIn {
       label: "Platform",
       can: can.iter().copied().collect(),
       dialect,
-      receiver: Mutex::new(None),
-      started: Mutex::new(Vec::new()),
       sent: Mutex::new(Vec::new()),
     }
   }
 
   fn sent(&self) -> Vec<String> {
     self.sent.lock().unwrap().clone()
-  }
-
-  /// A room speaking: the stand-in hands what was said over the link it was started with.
-  async fn hears(&self, text: &str) {
-    let receiver = self.receiver.lock().unwrap().clone().expect("the provider was started");
-    let message = HandedMessage {
-      origin: MessageOrigin::Live,
-      sender_id: Some(PERSON),
-      sender_name: "A Person".into(),
-      sent_at: 1_760_000_000_000,
-      text: text.into(),
-      line: None,
-      reply_to_message_id: None,
-      via: self.key.into(),
-      album: None,
-      mode: ChatVoice::BotAccount,
-      context: InboundChatContext::default(),
-      room: RoomFacts::default(),
-      files: vec![],
-      gathering: false,
-      gather_failure: None,
-    };
-    receiver.hand_over(ROOM, 5, message).await.expect("the receiving side took it");
   }
 }
 
@@ -171,15 +142,10 @@ impl ChatProvider for StandIn {
   fn configured(&self) -> Option<String> {
     None
   }
-  async fn start(&self, receiver: Arc<dyn ChatReceiver>) -> Result<(), ChatFailure> {
-    *self.receiver.lock().unwrap() = Some(receiver);
-    *self.started.lock().unwrap() = self.active_modes().into_iter().map(|mode| mode.voice).collect();
+  async fn start(&self, _receiver: Arc<dyn ChatReceiver>) -> Result<(), ChatFailure> {
     Ok(())
   }
-  async fn stop(&self) {
-    self.receiver.lock().unwrap().take();
-    self.started.lock().unwrap().clear();
-  }
+  async fn stop(&self) {}
   fn modes(&self) -> Vec<ChatReadMode> {
     vec![
       mode(ChatVoice::BotAccount, ChatModeStanding::Active),
@@ -235,51 +201,6 @@ impl ChatProvider for StandIn {
       message_id: Some(1),
       missed: vec![],
     }))
-  }
-}
-
-/// The receiving side as the stand-in reaches it: it keeps the words of what it was handed.
-#[derive(Default)]
-struct Receiving {
-  handed: Mutex<Vec<String>>,
-}
-
-#[async_trait]
-impl ChatReceiver for Receiving {
-  async fn hand_over(
-    &self,
-    _room_id: i64,
-    _message_id: i64,
-    message: HandedMessage,
-  ) -> Result<HeldMessage, ChatFailure> {
-    self.handed.lock().unwrap().push(message.text.clone());
-    Ok(HeldMessage {
-      created: true,
-      message,
-    })
-  }
-  async fn gathered(
-    &self,
-    _room_id: i64,
-    _message_id: i64,
-    _patch: GatheredPatch,
-  ) -> Result<HandedMessage, ChatFailure> {
-    Err("the stand-in receiving side takes no gathered file".into())
-  }
-  async fn avatars_changed(&self, _change: AvatarChange) -> Result<(), ChatFailure> {
-    Err("the stand-in receiving side takes no word of pictures".into())
-  }
-  async fn reactions_changed(&self, _change: bmo_chat::ReactionChange) -> Result<(), ChatFailure> {
-    Err("the stand-in receiving side takes no word of reactions".into())
-  }
-  async fn deleted(&self, _deletion: bmo_chat::Deletion) -> Result<(), ChatFailure> {
-    Err("the stand-in receiving side takes no word of deletions".into())
-  }
-  async fn room(&self, _room_id: i64, _query: RoomQuery) -> Result<Option<ReceiverRoom>, ChatFailure> {
-    Ok(None)
-  }
-  async fn rooms(&self, _query: RoomsQuery) -> Result<Page<ReceiverRoom>, ChatFailure> {
-    Ok(Page::whole(Vec::new()))
   }
 }
 
@@ -347,21 +268,6 @@ async fn the_declaration_is_gathered_from_the_members_and_crosses_the_wire() {
   assert_eq!(serde_json::from_value::<bmo_chat::ChatDeclaration>(wire).unwrap(), declaration);
 }
 
-#[tokio::test]
-async fn start_is_given_only_the_link_to_the_receiving_side_and_starts_only_the_active_modes() {
-  let provider = StandIn::new(&[ChatCapability::Text], Box::new(PlainDialect));
-  let receiver = Arc::new(Receiving::default());
-
-  provider.start(receiver.clone()).await.unwrap();
-  assert_eq!(*provider.started.lock().unwrap(), [ChatVoice::BotAccount]);
-  provider.hears("hello").await;
-  assert_eq!(*receiver.handed.lock().unwrap(), ["hello"]);
-
-  provider.stop().await;
-  assert!(provider.started.lock().unwrap().is_empty());
-  assert!(provider.receiver.lock().unwrap().is_none());
-}
-
 #[test]
 fn the_mode_a_message_came_in_on_is_found_by_its_voice() {
   let provider = StandIn::new(&[ChatCapability::Text], Box::new(PlainDialect));
@@ -372,7 +278,6 @@ fn the_mode_a_message_came_in_on_is_found_by_its_voice() {
     Some(ChatModeStanding::Inactive)
   );
   assert_eq!(provider.mode_of(ChatVoice::Direct), None);
-  assert_eq!(provider.active_modes(), [mode(ChatVoice::BotAccount, ChatModeStanding::Active)]);
 }
 
 #[test]

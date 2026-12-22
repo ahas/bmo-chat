@@ -206,7 +206,7 @@ struct Route {
   body: Option<Schema>,
   /// Whether the body may also come as multipart, its files carried as parts.
   parts: bool,
-  /// The success answers, each by its status: the content by media type.
+  /// The success answers, each by its status: the content by media type, or null where there is none.
   answers: Vec<(u16, Value)>,
   /// Every code the route can answer, the request's own faults among them.
   codes: Vec<ErrorCode>,
@@ -223,7 +223,11 @@ impl Route {
     let mut responses = Map::new();
     for (status, content) in self.answers {
       let description = if status == 201 { "Created." } else { "Answered." };
-      responses.insert(status.to_string(), json!({ "description": description, "content": content }));
+      let mut answer = json!({ "description": description });
+      if !content.is_null() {
+        answer["content"] = content;
+      }
+      responses.insert(status.to_string(), answer);
     }
     for (status, codes) in statuses {
       let answer = match codes.as_slice() {
@@ -403,6 +407,19 @@ fn provider_routes(generator: &mut SchemaGenerator) -> Vec<Route> {
       parts: true,
       answers: vec![(201, json_answer::<ChatSent>(generator))],
       codes: codes(true, SEND_REFUSALS),
+    },
+    Route {
+      method: "post",
+      path: "/accounts-changed",
+      id: "createAccountsChanged",
+      tag: "accounts",
+      summary: "Word that the people's messenger accounts changed, so the provider reads the accounts list again \
+        and applies it at once. Neither the request nor the answer has a body.",
+      parameters: Vec::new(),
+      body: None,
+      parts: false,
+      answers: vec![(201, Value::Null)],
+      codes: codes(false, &[ErrorCode::NotReady, ErrorCode::Failed]),
     },
     Route {
       method: "get",

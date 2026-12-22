@@ -157,6 +157,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/declaration` | 200, the provider's declaration |
 | `GET` | `/health` | 200, whether the provider is ready |
 | `POST` | `/sends` | 201, what the send came to |
+| `POST` | `/accounts-changed` | 201, no body: the word was taken |
 | `GET` | `/rooms` | 200, a page of the rooms the provider's account is in |
 | `POST` | `/rooms` | 201, the room a conversation started came to |
 | `GET` | `/contacts` | 200, a page of the contacts of the provider's account |
@@ -173,7 +174,7 @@ answered `not-ready` decides itself whether to ask again after `Retry-After`.
 | `GET` | `/people/{personId}/avatar` | 200, a person's kept picture as its bytes |
 
 The declaration, health, dialect and avatar routes answer whatever state the provider is in. The others
-(sends, the rooms, a start, the contacts, a search for people, a room, a room's members, a person's private room and a message's files) answer 503 `not-ready`
+(sends, the word that accounts changed, the rooms, a start, the contacts, a search for people, a room, a room's members, a person's private room and a message's files) answer 503 `not-ready`
 while the provider's health is not ready, without asking the provider.
 
 ### `GET /declaration`
@@ -229,6 +230,13 @@ A send the provider does not perform is answered with a refusal (see Refusals). 
 does not declare is refused `unsupported-capability` by the base before the provider is asked, and so is a send
 in a person's voice (`human-reader`, `human-avatar`) that names neither `accountId` nor `messengerAccount`,
 refused `account-required`. A provider that fails while sending answers 500 `failed`.
+
+### `POST /accounts-changed`
+
+Word that the people's messenger accounts changed: a person set or removed one, or moved the node it is read
+through. The receiving side tells it at the moment the change is saved, and the provider reads the accounts list
+again and applies it at once. The request has no body, and the answer, 201, has none either. A provider that
+fails while taking the word answers 500 `failed`; one that reads no person's account takes it and does nothing.
 
 ### `GET /rooms`
 

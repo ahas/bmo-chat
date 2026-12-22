@@ -34,21 +34,8 @@ flowchart TD
 ### Presence
 
 - **Presence is whether a person is reachable now,** as `ChatPresence`: `state` and `lastSeenAt`.
-- **`ChatPresenceState`:**
-
-| Value | Meaning |
-|---|---|
-| `online` | the person is at the platform now, busy or not |
-| `away` | the person is signed in but idle, or stepped away |
-| `offline` | the person is not at the platform, or hides being there |
-
-- **A platform's own states are mapped by its provider:** a busy or do-not-disturb state is `online`, an idle
-  or be-right-back state is `away`, an invisible one is `offline`. Nothing outside the provider reads the
-  platform's own words.
-- **`lastSeenAt`** is the moment the platform says the person was last at it, or null where it does not say.
-  A platform's coarse word in place of a moment (recently, within a week) is no moment, and crosses as null.
-- **Presence stands until it is told again.** It is never worn out by time. A provider that stops being ready
-  leaves the presence it told unknown, not `offline`, until it tells again.
+- **`ChatPresenceState`**, how a platform's own states map onto it, what `lastSeenAt` holds and how long
+  presence stands are stated in `contract.md`, "Presence".
 - **Unknown is shown as nothing.** A person whose presence nobody has told, or whose sources all stand
   unknown, is drawn with no presence at all.
 

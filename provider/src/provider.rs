@@ -16,7 +16,7 @@ use crate::dialect::ChatDialect;
 use crate::media::{ChatMediaRequest, ChatMediaResult};
 use crate::members::ChatMembersResult;
 use crate::message::{GatheredPatch, HandedMessage};
-use crate::modes::{ChatModeStanding, ChatReadMode, ChatVoice};
+use crate::modes::{ChatReadMode, ChatVoice};
 use crate::numbering::ChatNumbering;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::receiver_bodies::{
@@ -306,13 +306,6 @@ pub trait ChatProvider: Send + Sync {
   /// The provider's mode for a voice, or null where it has none.
   fn mode_of(&self, voice: ChatVoice) -> Option<ChatReadMode> {
     self.modes().into_iter().find(|mode| mode.voice == voice)
-  }
-
-  /// The modes that are started; a mode that is not active never is.
-  fn active_modes(&self) -> Vec<ChatReadMode> {
-    let mut modes = self.modes();
-    modes.retain(|mode| mode.standing == ChatModeStanding::Active);
-    modes
   }
 
   /// The refusal of something the provider is asked to do, naming the provider and what was asked.
