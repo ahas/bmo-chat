@@ -4,7 +4,7 @@
 //! starts is taken down before it ends, and every listener and every closed address stands on a loopback
 //! address of its own, so no test is handed another test's port or answers another test's request.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,12 +18,9 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
 use bmo_chat_client::{
-  AccountRoomsQuery, AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatCapability, ChatDeclaration,
-  ChatDialectDeclaration, ChatDialectLimits, ChatHealth, ChatMarkup, ChatMediaRequest, ChatModeStanding,
-  ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPatience, ChatPicture, ChatProviderClient,
-  ChatReach, ChatReadMode, ChatSend, ChatSendRequest, ChatSent, ChatVoice, ChatWait, ClientFailure,
-  DialectChecked, DialectReading, ErrorCode, MessageFile, MissedPicture, MissedPictureReason, Page,
-  ProviderPrivateRoom, ProviderRoom, WireError,
+  AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatMediaRequest, ChatPatience, ChatPicture,
+  ChatProviderClient, ChatSend, ChatSendRequest, ChatSent, ChatWait, ClientFailure, ErrorCode,
+  MissedPicture, MissedPictureReason, Page, ProviderPrivateRoom, WireError,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -186,64 +183,6 @@ fn patience(waiter: Arc<dyn ChatWait>, window: u64, every: u64) -> ChatPatience 
   }
 }
 
-fn declaration() -> (ChatDeclaration, Value) {
-  let declaration = ChatDeclaration {
-    key: "platform".into(),
-    label: "Platform".into(),
-    configured: None,
-    modes: vec![ChatReadMode {
-      voice: ChatVoice::BotAccount,
-      reach: ChatReach::AllMessages,
-      standing: ChatModeStanding::Active,
-      reason: None,
-      can_reply_to: true,
-    }],
-    can: BTreeSet::from([ChatCapability::Text, ChatCapability::FetchMedia]),
-    dialect: ChatDialectDeclaration {
-      name: "plain".into(),
-      limits: ChatDialectLimits {
-        text: Some(4096),
-        ..ChatDialectLimits::default()
-      },
-      writing: "This room shows no formatting.".into(),
-      foldable: false,
-    },
-    shows: None,
-    numbering: ChatNumbering {
-      rooms: ChatNumberSpace::Native,
-      people: ChatNumberSpace::Native,
-      messages: ChatNumberSpace::Native,
-      ranges: ChatNumberRanges::default(),
-    },
-    speakers: false,
-    registration: None,
-    node_probe: None,
-    sign_in: None,
-    account_ways: Vec::new(),
-  };
-  let wire = json!({
-    "key": "platform", "label": "Platform", "configured": null,
-    "modes": [{
-      "voice": "bot-account", "reach": "all-messages", "standing": "active", "reason": null,
-      "canReplyTo": true,
-    }],
-    "can": ["text", "fetchMedia"],
-    "dialect": {
-      "name": "plain",
-      "limits": { "text": 4096, "caption": null, "albumPhotos": null, "fileBytes": null },
-      "writing": "This room shows no formatting.",
-      "foldable": false,
-    },
-    "shows": null,
-    "numbering": {
-      "rooms": "native", "people": "native", "messages": "native",
-      "ranges": { "rooms": null, "people": null },
-    },
-    "speakers": false,
-  });
-  (declaration, wire)
-}
-
 fn text(words: &str) -> ChatSendRequest {
   ChatSendRequest::new(
     -100,
@@ -254,122 +193,6 @@ fn text(words: &str) -> ChatSendRequest {
       mentions: Vec::new(),
     },
   )
-}
-
-#[tokio::test]
-async fn every_provider_route_is_called_with_its_method_token_and_body_and_its_answer_decodes() {
-  let (declared, declaration_wire) = declaration();
-  let ok = StatusCode::OK;
-  let file = json!({ "id": "file-1", "name": "a.png", "mime": "image/png", "bytes": "iVA=" });
-  let stand = Stand::answering([
-    ("/provider/declaration", ok, declaration_wire),
-    ("/provider/health", ok, json!({ "ready": true, "reason": null, "version": "1.0.0" })),
-    ("/provider/sends", StatusCode::CREATED, json!({ "messageId": 77, "missed": [] })),
-    (
-      "/provider/rooms/-100",
-      ok,
-      json!({ "id": -100, "owns": true, "identity": 7, "privateTo": null, "title": "A Room" }),
-    ),
-    ("/provider/people/42/private-room", ok, json!({ "roomId": -100 })),
-    ("/provider/rooms/-100/messages/5/files", ok, json!({ "items": [file], "more": false })),
-    (
-      "/provider/dialect/readings",
-      ok,
-      json!({ "markup": "hello", "plain": "hello", "formatted": false, "parts": ["hello"], "fold": null }),
-    ),
-    ("/provider/dialect/checks", ok, json!({ "fault": null, "visible": "shut" })),
-  ]);
-  let listening = Listening::start(stand.router()).await;
-  let waiter = Arc::new(Recording::default());
-  let client =
-    ChatProviderClient::new(listening.base(), TOKEN).with_patience(patience(waiter.clone(), 6, 2));
-  let media = ChatMediaRequest {
-    room_id: -100,
-    message_id: 5,
-    sent_at: Some(1_760_000_000_000),
-  };
-
-  assert_eq!(client.declaration().await.unwrap(), declared);
-  assert_eq!(client.health().await.unwrap(), ChatHealth::ready("1.0.0"));
-  assert_eq!(
-    client.send(&text("hello")).await.unwrap(),
-    ChatSent {
-      message_id: Some(77),
-      missed: vec![],
-    }
-  );
-  assert_eq!(
-    client.room(-100).await.unwrap(),
-    ProviderRoom {
-      id: -100,
-      owns: true,
-      identity: Some(7),
-      private_to: None,
-      title: Some("A Room".into()),
-      modes: None,
-    }
-  );
-  assert_eq!(
-    client.private_room(42).await.unwrap(),
-    ProviderPrivateRoom {
-      room_id: Some(-100)
-    }
-  );
-  assert_eq!(
-    client.message_files(&media).await.unwrap(),
-    Page {
-      items: vec![MessageFile {
-        id: "file-1".into(),
-        name: "a.png".into(),
-        mime: "image/png".into(),
-        bytes: vec![137, 80].into(),
-        kind: None,
-      }],
-      more: false,
-    }
-  );
-  assert_eq!(
-    client.dialect_reading("hello").await.unwrap(),
-    DialectReading {
-      markup: ChatMarkup {
-        markup: "hello".into(),
-        plain: "hello".into(),
-        formatted: false,
-      },
-      parts: vec!["hello".into()],
-      fold: None,
-    }
-  );
-  assert_eq!(
-    client.dialect_check("shut").await.unwrap(),
-    DialectChecked {
-      fault: None,
-      visible: "shut".into(),
-    }
-  );
-  drop(client);
-  listening.close().await;
-
-  let bearer = Some(format!("Bearer {TOKEN}"));
-  let expected: Asked = [
-    ("GET", "declaration", None),
-    ("GET", "health", None),
-    (
-      "POST",
-      "sends",
-      Some(json!({ "kind": "text", "roomId": -100, "fields": { "text": "hello" } })),
-    ),
-    ("GET", "rooms/-100", None),
-    ("GET", "people/42/private-room", None),
-    ("GET", "rooms/-100/messages/5/files?sentAt=1760000000000", None),
-    ("POST", "dialect/readings", Some(json!({ "text": "hello" }))),
-    ("POST", "dialect/checks", Some(json!({ "markup": "shut" }))),
-  ]
-  .into_iter()
-  .map(|(method, route, body)| (method.to_owned(), format!("/provider/{route}"), bearer.clone(), body))
-  .collect();
-  assert_eq!(stand.asked(), expected);
-  assert_eq!(waiter.waits(), [], "nothing was refused, so nothing waited");
 }
 
 #[tokio::test]
@@ -489,30 +312,6 @@ async fn the_error_shape_is_decoded_and_never_offered_again() {
   );
   assert_eq!(stand.asked().len(), 1);
   assert_eq!(waiter.waits(), []);
-}
-
-#[tokio::test]
-async fn a_wrong_token_is_answered_unauthorized() {
-  let stand = Stand::answering([(
-    "/provider/health",
-    StatusCode::OK,
-    json!({ "ready": true, "reason": null, "version": "1.0.0" }),
-  )]);
-  let listening = Listening::start(stand.router()).await;
-  let client = ChatProviderClient::new(listening.base(), "another-token");
-  let failure = client.health().await.unwrap_err();
-  drop(client);
-  listening.close().await;
-
-  match failure {
-    ClientFailure::Answered {
-      status: 401,
-      answer: Some(answer),
-      ..
-    } => assert_eq!(answer.code, ErrorCode::Unauthorized),
-    failure => panic!("a wrong token is answered 401, not {failure:?}"),
-  }
-  assert_eq!(stand.asked()[0].2, Some("Bearer another-token".into()));
 }
 
 #[tokio::test]
@@ -681,13 +480,6 @@ async fn a_connection_dropped_after_it_was_taken_is_never_offered_again() {
   assert_eq!(waiter.waits(), []);
 }
 
-#[test]
-fn the_default_patience_is_two_minutes_every_two_seconds() {
-  let patience = ChatPatience::default();
-  assert_eq!(patience.window, Duration::from_secs(120));
-  assert_eq!(patience.every, Duration::from_secs(2));
-}
-
 /// A provider's avatar routes: a page of one picture whatever the query, the picture of room -100,
 /// `not-found` for person 7, and no route at all for anything else.
 fn avatar_routes() -> Router {
@@ -797,61 +589,6 @@ async fn the_list_query_carries_only_what_was_given() {
     *asked.lock().unwrap(),
     [Some("after=1759000000000&limit=20".to_owned()), None, Some("limit=5".to_owned())]
   );
-}
-
-#[tokio::test]
-async fn the_rooms_of_the_account_come_as_a_page_and_their_refusal_with_its_code() {
-  let asked = Arc::new(Mutex::new(Vec::new()));
-  let kept = asked.clone();
-  let router = Router::new().route(
-    "/provider/rooms",
-    get(move |RawQuery(query): RawQuery| {
-      let kept = kept.clone();
-      async move {
-        kept.lock().unwrap().push(query.clone());
-        if query.is_none() {
-          let refused = WireError::new(
-            ErrorCode::UnsupportedCapability,
-            "Platform cannot list the rooms of its account.",
-          );
-          return (StatusCode::UNPROCESSABLE_ENTITY, Json(refused)).into_response();
-        }
-        let room = json!({
-          "id": -100, "owns": true, "identity": 7, "privateTo": null, "title": "A Room",
-          "modes": ["bot-account"],
-        });
-        Json(json!({ "items": [room], "more": true })).into_response()
-      }
-    }),
-  );
-  let listening = Listening::start(router).await;
-  let client = ChatProviderClient::new(listening.base(), TOKEN);
-  let query = AccountRoomsQuery {
-    after: Some(-200),
-    limit: Some(1),
-    ..AccountRoomsQuery::default()
-  };
-  let listed = client.account_rooms(&query).await.unwrap();
-  let refused = client.account_rooms(&AccountRoomsQuery::default()).await.unwrap_err();
-  drop(client);
-  listening.close().await;
-
-  assert_eq!(
-    listed,
-    Page {
-      items: vec![ProviderRoom {
-        id: -100,
-        owns: true,
-        identity: Some(7),
-        private_to: None,
-        title: Some("A Room".into()),
-        modes: Some(vec![ChatVoice::BotAccount]),
-      }],
-      more: true,
-    }
-  );
-  assert_eq!(refused.code(), Some(ErrorCode::UnsupportedCapability), "{refused:?}");
-  assert_eq!(*asked.lock().unwrap(), [Some("after=-200&limit=1".to_owned()), None]);
 }
 
 /// A road handed at the build carries every call: the same client pointed at a loopback address

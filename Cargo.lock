@@ -273,7 +273,6 @@ dependencies = [
  "strum",
  "tokio",
  "tokio-util",
- "toml",
  "tower",
 ]
 
@@ -293,7 +292,6 @@ dependencies = [
  "strum",
  "tokio",
  "tokio-util",
- "toml",
  "tower",
 ]
 
@@ -312,7 +310,6 @@ dependencies = [
  "serde_json",
  "strum",
  "tokio",
- "toml",
  "tower",
 ]
 
@@ -416,6 +413,7 @@ dependencies = [
  "serde_json",
  "strum",
  "tokio",
+ "toml",
 ]
 
 [[package]]

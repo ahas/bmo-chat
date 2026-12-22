@@ -6,10 +6,10 @@ use std::collections::BTreeSet;
 use bmo_chat::{
   AvatarChange, AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatCapability, ChatDeclaration,
   ChatDialectDeclaration, ChatDialectLimits, ChatFileKind, ChatHealth, ChatMarkup, ChatModeStanding,
-  ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatReach, ChatReadMode, ChatVerb,
-  ChatVoice, ErrorCode, FilesQuery, GatheredPatch, HandedMessage, InboundChatContext, LinePerson,
-  MessageFile, MessageLine, MessageOrigin, MessagePlace, Page, ProviderPrivateRoom, ProviderRoom,
-  ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery, WireError,
+  ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPresenceState, ChatReach,
+  ChatReadMode, ChatVerb, ChatVoice, ErrorCode, FilesQuery, GatheredPatch, HandedMessage,
+  InboundChatContext, LinePerson, MessageFile, MessageLine, MessageOrigin, MessagePlace, Page,
+  ProviderPrivateRoom, ProviderRoom, ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery, WireError,
 };
 use serde_json::{Value, json};
 
@@ -89,6 +89,10 @@ fn every_enum_member_by_its_wire_name() {
     ["live", "edit", "history"]
   );
   assert_eq!(names(&[ChatAvatarKind::Room, ChatAvatarKind::Person]), ["room", "person"]);
+  assert_eq!(
+    names(&[ChatPresenceState::Online, ChatPresenceState::Away, ChatPresenceState::Offline]),
+    ["online", "away", "offline"]
+  );
   use ChatFileKind as F;
   assert_eq!(
     names(&[
@@ -134,11 +138,6 @@ fn every_enum_member_by_its_wire_name() {
   assert_eq!(names(&verbs), verb_names);
   let capabilities: Vec<ChatCapability> = verbs.into_iter().map(ChatCapability::from).collect();
   assert_eq!(names(&capabilities), verb_names);
-  use ChatCapability as C;
-  assert_eq!(
-    names(&[C::ReplyTo, C::FetchMedia, C::Avatars, C::History]),
-    ["replyTo", "fetchMedia", "avatars", "history"]
-  );
 }
 
 #[test]

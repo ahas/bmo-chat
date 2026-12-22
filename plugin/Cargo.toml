@@ -31,7 +31,6 @@ async-trait.workspace = true
 axum.workspace = true
 jsonschema.workspace = true
 tokio.workspace = true
-toml.workspace = true
 tower.workspace = true
 
 [[test]]

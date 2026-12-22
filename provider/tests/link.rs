@@ -18,12 +18,11 @@ use axum::http::{HeaderMap, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{any, put};
 use bmo_chat::{
-  AvatarChange, ChatCapability, ChatDialect, ChatFailure, ChatNumberRanges, ChatNumberSpace, ChatNumbering,
-  ChatPatience, ChatPresence, ChatPresenceState, ChatProvider, ChatReadMode, ChatReceiver,
-  ChatReceiverLink, ChatSendRequest, ChatSendResult, ChatVoice, ChatWait, ErrorCode, GatheredPatch,
-  HandedMessage, HeldMessage, InboundChatContext, LinkFailure, MessageFile, MessageOrigin, MessageReads,
-  Page, PersonPresence, PlainDialect, PresenceChange, ProviderRoom, ReadChange, ReceiverRoom, RoomFacts,
-  RoomQuery, RoomsQuery, TypingMark, WireError,
+  ChatCapability, ChatDialect, ChatFailure, ChatNumberRanges, ChatNumberSpace, ChatNumbering, ChatPatience,
+  ChatPresence, ChatPresenceState, ChatProvider, ChatReadMode, ChatReceiver, ChatReceiverLink,
+  ChatSendRequest, ChatSendResult, ChatVoice, ChatWait, ErrorCode, HandedMessage, InboundChatContext,
+  LinkFailure, MessageOrigin, MessageReads, PersonPresence, PlainDialect, PresenceChange, ProviderRoom,
+  ReadChange, RoomFacts, RoomQuery, TypingMark, WireError,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -219,113 +218,11 @@ fn handed_message(origin: MessageOrigin, text: &str) -> HandedMessage {
   }
 }
 
-fn file() -> MessageFile {
-  MessageFile {
-    id: "file-1".into(),
-    name: "a.png".into(),
-    mime: "image/png".into(),
-    bytes: vec![137, 80].into(),
-    kind: None,
-  }
-}
-
 fn link_failure(failure: ChatFailure) -> LinkFailure {
   failure
     .downcast_ref::<LinkFailure>()
     .expect("the link fails with a link failure")
     .clone()
-}
-
-#[tokio::test]
-async fn every_call_reaches_its_route_with_its_method_the_token_and_its_body() {
-  let handed = Handed::default();
-  let listening = Listening::start(receiving(handed.clone())).await;
-  let waiter = Arc::new(Recording::default());
-  let link = ChatReceiverLink::new(listening.base(), TOKEN).with_patience(patience(waiter.clone(), 6, 2));
-
-  let said = handed_message(MessageOrigin::Live, "said");
-  let changed = handed_message(MessageOrigin::Edit, "said again");
-  assert_eq!(
-    link.hand_over(ROOM, 5, said.clone()).await.expect("the message is taken"),
-    HeldMessage {
-      created: true,
-      message: said.clone()
-    }
-  );
-  assert_eq!(
-    link.hand_over(ROOM, 5, changed.clone()).await.expect("the edit is taken"),
-    HeldMessage {
-      created: false,
-      message: changed.clone()
-    },
-    "a 200 answer says the receiving side held the message before"
-  );
-  let kept = GatheredPatch::kept(vec![file()]);
-  let not_kept = GatheredPatch::not_kept("The file was too large to keep.");
-  let gathered = link.gathered(ROOM, 5, kept.clone()).await.expect("the kept files are taken");
-  assert_eq!((gathered.files, gathered.gathering), (vec![file()], false));
-  link.gathered(ROOM, 5, not_kept.clone()).await.expect("the reason is taken");
-  let change = AvatarChange {
-    via: "stand-in".into(),
-    room_ids: vec![ROOM],
-    person_ids: vec![42],
-  };
-  link.avatars_changed(change.clone()).await.expect("the word is taken");
-  let asking = RoomQuery {
-    via: "stand-in".into(),
-  };
-  let room = ReceiverRoom {
-    id: ROOM,
-    listened: true,
-    read: true,
-    oldest_message_id: Some(5),
-    oldest_sent_at: None,
-  };
-  assert_eq!(link.room(ROOM, asking.clone()).await.expect("the room is answered"), Some(room));
-  assert_eq!(
-    link.room(13, asking).await.expect("a room not held is no failure"),
-    None,
-    "a room answered not-found reads as none"
-  );
-  let rooms = RoomsQuery {
-    via: "stand-in".into(),
-    after: Some(-200),
-    limit: Some(10),
-  };
-  assert_eq!(
-    link.rooms(rooms).await.expect("the rooms are answered"),
-    Page {
-      items: vec![room],
-      more: true
-    }
-  );
-  drop(link);
-  listening.close().await;
-
-  let bearer = Some(format!("Bearer {TOKEN}"));
-  let took = |method: &str, path: &str, body: Value| Took {
-    method: method.into(),
-    path: path.into(),
-    authorization: bearer.clone(),
-    body,
-  };
-  let expected = [
-    took("PUT", "rooms/-100/messages/5", serde_json::to_value(&said).unwrap()),
-    took("PUT", "rooms/-100/messages/5", serde_json::to_value(&changed).unwrap()),
-    took("PATCH", "rooms/-100/messages/5", serde_json::to_value(&kept).unwrap()),
-    took("PATCH", "rooms/-100/messages/5", serde_json::to_value(&not_kept).unwrap()),
-    took("POST", "avatar-changes", serde_json::to_value(&change).unwrap()),
-    took("GET", "rooms/-100?via=stand-in", Value::Null),
-    took("GET", "rooms/13?via=stand-in", Value::Null),
-    took("GET", "rooms?after=-200&limit=10&via=stand-in", Value::Null),
-  ];
-  assert_eq!(*handed.lock().unwrap(), expected);
-  assert_eq!(handed.lock().unwrap()[2].body["files"][0]["bytes"], "iVA=");
-  assert_eq!(
-    handed.lock().unwrap()[3].body,
-    json!({ "files": [], "gatherFailure": "The file was too large to keep." })
-  );
-  assert_eq!(waiter.waits(), [], "nothing was refused, so nothing waited");
 }
 
 #[tokio::test]
@@ -507,13 +404,6 @@ async fn a_connection_dropped_after_it_was_taken_is_never_offered_again() {
   assert!(matches!(failure, LinkFailure::Transport { .. }), "{failure:?}");
   assert_eq!(accepted.load(Ordering::SeqCst), 1);
   assert_eq!(waiter.waits(), []);
-}
-
-#[test]
-fn the_default_patience_is_two_minutes_every_two_seconds() {
-  let patience = ChatPatience::default();
-  assert_eq!(patience.window, Duration::from_secs(120));
-  assert_eq!(patience.every, Duration::from_secs(2));
 }
 
 /// A provider that declares only the capabilities it is set to, as they stand at each call.

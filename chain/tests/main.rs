@@ -2,4 +2,3 @@
 //! module of it, sharing the process.
 
 mod chain;
-mod dependencies;

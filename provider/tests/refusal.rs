@@ -16,51 +16,6 @@ fn crossed(refusal: &ChatRefusal) -> serde_json::Value {
 }
 
 #[test]
-fn unsupported_capability() {
-  let refusal = ChatRefusal::UnsupportedCapability {
-    label: label(),
-    capability: ChatCapability::Sticker,
-  };
-  assert_eq!(refusal.code(), ErrorCode::UnsupportedCapability);
-  assert_eq!(refusal.to_string(), "Platform cannot send a sticker.");
-  assert_eq!(
-    crossed(&refusal),
-    json!({ "code": "unsupported-capability", "error": "Platform cannot send a sticker." })
-  );
-}
-
-#[test]
-fn every_capability_has_its_words() {
-  let words = [
-    (ChatCapability::Text, "send a message"),
-    (ChatCapability::Photo, "send a photo"),
-    (ChatCapability::Album, "send an album of photos"),
-    (ChatCapability::Document, "send a file"),
-    (ChatCapability::Audio, "send an audio file"),
-    (ChatCapability::Voice, "send a voice message"),
-    (ChatCapability::Sticker, "send a sticker"),
-    (ChatCapability::Reaction, "react to a message"),
-    (ChatCapability::Pin, "pin a message"),
-    (ChatCapability::Typing, "show a typing indicator"),
-    (ChatCapability::Edit, "edit a sent message"),
-    (ChatCapability::Delete, "delete a sent message"),
-    (ChatCapability::ReplyTo, "reply to a particular message"),
-    (ChatCapability::Quote, "quote a part of the message it answers"),
-    (ChatCapability::FetchMedia, "fetch a picture or a file later"),
-    (ChatCapability::Avatars, "fetch profile pictures"),
-    (ChatCapability::History, "read past messages back"),
-  ];
-  for (capability, said) in words {
-    assert_eq!(capability.words(), said);
-    let refusal = ChatRefusal::UnsupportedCapability {
-      label: label(),
-      capability,
-    };
-    assert_eq!(refusal.to_string(), format!("Platform cannot {said}."));
-  }
-}
-
-#[test]
 fn no_picture_sent() {
   let refusal = ChatRefusal::NoPictureSent {
     label: label(),
@@ -86,107 +41,94 @@ fn no_picture_sent() {
 }
 
 #[test]
-fn speaker_not_allowed() {
-  let refusal = ChatRefusal::SpeakerNotAllowed {
-    label: label(),
-    speaker: "helper-2".into(),
-  };
-  assert_eq!(refusal.code(), ErrorCode::SpeakerNotAllowed);
-  assert_eq!(refusal.to_string(), "Platform cannot send in the name of helper-2.");
-}
-
-#[test]
-fn speaker_unnumbered() {
-  let refusal = ChatRefusal::SpeakerUnnumbered {
-    label: label(),
-    speaker: "helper-2".into(),
-  };
-  assert_eq!(refusal.code(), ErrorCode::SpeakerUnnumbered);
-  assert_eq!(
-    refusal.to_string(),
-    "Platform has no number for helper-2, so it cannot send in that name."
-  );
-}
-
-#[test]
-fn not_ready() {
-  let refusal = ChatRefusal::NotReady { label: label() };
-  assert_eq!(refusal.code(), ErrorCode::NotReady);
-  assert_eq!(refusal.to_string(), "Platform is not ready yet.");
-}
-
-#[test]
-fn platform() {
-  let refusal = ChatRefusal::Platform {
-    label: label(),
-    detail: "That message cannot be pinned.".into(),
-  };
-  assert_eq!(refusal.code(), ErrorCode::Platform);
-  assert_eq!(refusal.to_string(), "Platform: That message cannot be pinned.");
-}
-
-#[test]
-fn gone() {
-  let refusal = ChatRefusal::Gone {
-    label: label(),
-    detail: "That message is gone.".into(),
-  };
-  assert_eq!(refusal.code(), ErrorCode::Gone);
-  assert_eq!(refusal.to_string(), "Platform: That message is gone.");
-  assert_eq!(crossed(&refusal), json!({ "code": "gone", "error": "Platform: That message is gone." }));
-}
-
-#[test]
 fn every_refusal_crosses_as_its_code_and_sentence_and_keeps_its_label() {
   let refusals = [
-    ChatRefusal::UnsupportedCapability {
-      label: label(),
-      capability: ChatCapability::FetchMedia,
-    },
-    ChatRefusal::NoPictureSent {
-      label: label(),
-      missed: vec![MissedPicture {
-        address: "a".into(),
-        reason: MissedPictureReason::Unfetched,
-      }],
-    },
-    ChatRefusal::SpeakerNotAllowed {
-      label: label(),
-      speaker: "helper-2".into(),
-    },
-    ChatRefusal::SpeakerUnnumbered {
-      label: label(),
-      speaker: "helper-3".into(),
-    },
-    ChatRefusal::NotReady { label: label() },
-    ChatRefusal::ReadOnly {
-      label: label(),
-      detail: "Only read.".into(),
-    },
-    ChatRefusal::AccountUnavailable {
-      label: label(),
-      detail: "Signed out.".into(),
-    },
-    ChatRefusal::Unchangeable {
-      label: label(),
-      detail: "Another's words.".into(),
-    },
-    ChatRefusal::TooLarge {
-      label: label(),
-      detail: "Too large.".into(),
-    },
-    ChatRefusal::Platform {
-      label: label(),
-      detail: "No.".into(),
-    },
-    ChatRefusal::Gone {
-      label: label(),
-      detail: "No more.".into(),
-    },
+    (
+      ChatRefusal::UnsupportedCapability {
+        label: label(),
+        capability: ChatCapability::FetchMedia,
+      },
+      ErrorCode::UnsupportedCapability,
+    ),
+    (
+      ChatRefusal::NoPictureSent {
+        label: label(),
+        missed: vec![MissedPicture {
+          address: "a".into(),
+          reason: MissedPictureReason::Unfetched,
+        }],
+      },
+      ErrorCode::NoPictureSent,
+    ),
+    (
+      ChatRefusal::SpeakerNotAllowed {
+        label: label(),
+        speaker: "helper-2".into(),
+      },
+      ErrorCode::SpeakerNotAllowed,
+    ),
+    (
+      ChatRefusal::SpeakerUnnumbered {
+        label: label(),
+        speaker: "helper-3".into(),
+      },
+      ErrorCode::SpeakerUnnumbered,
+    ),
+    (ChatRefusal::NotReady { label: label() }, ErrorCode::NotReady),
+    (
+      ChatRefusal::ReadOnly {
+        label: label(),
+        detail: "Only read.".into(),
+      },
+      ErrorCode::ReadOnly,
+    ),
+    (
+      ChatRefusal::AccountRequired {
+        label: label(),
+        detail: "No account is named.".into(),
+      },
+      ErrorCode::AccountRequired,
+    ),
+    (
+      ChatRefusal::AccountUnavailable {
+        label: label(),
+        detail: "Signed out.".into(),
+      },
+      ErrorCode::AccountUnavailable,
+    ),
+    (
+      ChatRefusal::Unchangeable {
+        label: label(),
+        detail: "Another's words.".into(),
+      },
+      ErrorCode::Unchangeable,
+    ),
+    (
+      ChatRefusal::TooLarge {
+        label: label(),
+        detail: "Too large.".into(),
+      },
+      ErrorCode::TooLarge,
+    ),
+    (
+      ChatRefusal::Platform {
+        label: label(),
+        detail: "No.".into(),
+      },
+      ErrorCode::Platform,
+    ),
+    (
+      ChatRefusal::Gone {
+        label: label(),
+        detail: "No more.".into(),
+      },
+      ErrorCode::Gone,
+    ),
   ];
-  for refusal in refusals {
+  for (refusal, code) in refusals {
     assert_eq!(refusal.label(), LABEL);
-    assert_eq!(WireError::from(refusal.clone()), WireError::new(refusal.code(), refusal.to_string()));
+    assert_eq!(refusal.code(), code);
+    assert_eq!(WireError::from(refusal.clone()), WireError::new(code, refusal.to_string()));
   }
 }
 

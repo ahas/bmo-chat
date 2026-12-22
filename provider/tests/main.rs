@@ -2,7 +2,6 @@
 //! module of it, sharing the process.
 
 mod contract;
-mod dependencies;
 mod link;
 mod pieces;
 mod plain;

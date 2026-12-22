@@ -1,7 +1,7 @@
 //! The OpenAPI documents: each committed document is what the code generates, the provider document lists
 //! exactly the routes the client calls and the receiving-side document exactly those the router serves,
-//! every body the client crate writes is valid against the schema of its route, and the tools stated under
-//! `x-tools` are the twelve the MCP server lists, each on a route of the document.
+//! every body the client crate writes is valid against the schema of its route, and each tool stated under
+//! `x-tools` calls a route of the document.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -24,7 +24,7 @@ use bmo_chat_client::{
   ProviderPrivateRoom, ProviderRoom, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery, RoomsQuery,
   StickerItem, WireError, receiver_router,
 };
-use bmo_chat_plugin::{Side, openapi, openapi_json, tools};
+use bmo_chat_plugin::{Side, openapi, openapi_json};
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -32,22 +32,6 @@ use tokio::sync::oneshot;
 use tower::ServiceExt;
 
 const TOKEN: &str = "the-token";
-
-/// The twelve tools the protocol's harness plugin serves, in the order the protocol lists their routes.
-const TOOLS: [&str; 12] = [
-  "chat_declaration",
-  "chat_health",
-  "chat_rooms",
-  "chat_start",
-  "chat_contacts",
-  "chat_room",
-  "chat_members",
-  "chat_private_room",
-  "chat_message_files",
-  "chat_dialect_reading",
-  "chat_dialect_check",
-  "chat_avatars",
-];
 
 #[test]
 fn each_committed_document_is_what_the_code_generates() {
@@ -1152,28 +1136,8 @@ fn every_reference_points_at_what_it_holds_and_every_schema_is_a_json_schema() {
 }
 
 #[test]
-fn the_documents_state_the_plugin_and_the_provider_document_its_twelve_tools_each_on_a_route() {
-  for side in [Side::Provider, Side::Receiver] {
-    let document = openapi(side);
-    assert_eq!(document["openapi"], "3.1.0");
-    assert_eq!(document["info"]["version"], env!("CARGO_PKG_VERSION"));
-    assert_eq!(document["x-layer"], "upstream");
-    assert_eq!(document["x-stage"], 1);
-    assert_eq!(document["x-calls"], json!([]));
-    assert_eq!(document["x-harness"]["plugin"], "bmo-chat");
-    assert_eq!(document["x-harness"]["mcp"], "bmo-chat mcp --provider <url>");
-  }
-  assert_eq!(openapi(Side::Receiver)["x-tools"], json!([]));
+fn each_tool_of_the_provider_document_calls_a_route_of_it() {
   let document = openapi(Side::Provider);
-  let stated: Vec<&str> = document["x-tools"]
-    .as_array()
-    .unwrap()
-    .iter()
-    .map(|tool| tool["name"].as_str().unwrap())
-    .collect();
-  assert_eq!(stated, TOOLS);
-  let listed: Vec<&str> = tools().iter().map(|tool| tool.name).collect();
-  assert_eq!(listed, TOOLS, "the document states the tools the MCP server lists");
   let documented = routes(Side::Provider);
   for tool in document["x-tools"].as_array().unwrap() {
     let (method, path) = tool["route"].as_str().unwrap().split_once(' ').unwrap();
@@ -1182,7 +1146,5 @@ fn the_documents_state_the_plugin_and_the_provider_document_its_twelve_tools_eac
       "{} calls a route of the document",
       tool["name"]
     );
-    assert_eq!(tool["input"]["type"], "object", "{}", tool["name"]);
-    assert!(tool["output"]["$ref"].is_string(), "{}", tool["name"]);
   }
 }

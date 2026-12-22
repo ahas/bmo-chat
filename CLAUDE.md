@@ -28,9 +28,9 @@ agents, gates or archive.
   registry crates. A rule of that kind is stated there, never restated here or in another repository's
   documents, which point to it.
 - **The base libraries depend on nothing `bmo-*`, not even each other.** Each defines the wire shapes it
-  needs on its own; the parity test at the root checks that the two sides agree. Each crate's
-  `tests/dependencies.rs` fails on a `bmo-*` dependency, the console face's, the secret shapes' and the chain's among them. The plugin depends on
-  `bmo-chat-client` alone, and its own `tests/dependencies.rs` fails on any other.
+  needs on its own; the parity test at the root checks that the two sides agree. The plugin depends on
+  `bmo-chat-client` alone. The root `tests/dependencies.rs` fails on any other `bmo-*` dependency of any
+  crate, the console face's, the secret shapes' and the chain's among them.
 - **The console face's tests read bmo-ui's pinned release,** the packed file `shared-versions.toml` pins, from
   the bmo-ui checkout beside this one, through Bun. That is a file they read, never a dependency of a crate.
 - **The protocol knows nothing of who uses it.** No route, field, tool, document or skill names an agent, a

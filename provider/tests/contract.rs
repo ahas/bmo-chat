@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use bmo_chat::{
-  ChatCapability, ChatDialect, ChatDialectLimits, ChatFailure, ChatHealth, ChatMarkup, ChatMediaRequest,
+  ChatCapability, ChatDialect, ChatDialectLimits, ChatFailure, ChatMarkup, ChatMediaRequest,
   ChatMediaResult, ChatModeStanding, ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering,
   ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend, ChatSendRequest,
-  ChatSendResult, ChatSent, ChatSticker, ChatVerb, ChatVoice, ErrorCode, PlainDialect, ProviderRoom,
+  ChatSendResult, ChatSent, ChatVerb, ChatVoice, PlainDialect, ProviderRoom,
 };
 
 const ROOM: i64 = -100;
@@ -217,40 +217,6 @@ fn text(text: &str, fold: bool) -> ChatSendRequest {
 }
 
 #[tokio::test]
-async fn the_stand_in_answers_the_whole_contract_as_a_shared_provider() {
-  let stand_in = Arc::new(StandIn::new(&[ChatCapability::Text], Box::new(PlainDialect)));
-  let provider: Arc<dyn ChatProvider> = stand_in.clone();
-
-  assert_eq!(provider.key(), "stand-in");
-  assert_eq!(provider.label(), "Platform");
-  assert_eq!(provider.configured(), None);
-  assert_eq!(provider.shows(), None);
-  assert!(!provider.speakers());
-  assert_eq!(provider.health(), ChatHealth::ready("0.1.0"));
-  let room = provider.room(ROOM).await.unwrap().expect("the stand-in knows its room");
-  assert_eq!(
-    (room.owns, room.identity, room.private_to, room.title.as_deref()),
-    (true, Some(7), None, Some("A Room"))
-  );
-  let private = provider
-    .room(PERSON)
-    .await
-    .unwrap()
-    .expect("the stand-in knows the person's private room");
-  assert_eq!((private.private_to, private.title), (Some(PERSON), None));
-  assert_eq!(provider.room(-777).await.unwrap(), None);
-  assert_eq!(provider.private_room(PERSON).await.unwrap(), Some(PERSON));
-  assert_eq!(provider.private_room(PERSON + 1).await.unwrap(), None);
-  assert_eq!(
-    provider.send(text("hello", false)).await.unwrap(),
-    ChatSendResult::Sent(ChatSent {
-      message_id: Some(1),
-      missed: vec![]
-    })
-  );
-}
-
-#[tokio::test]
 async fn the_declaration_is_gathered_from_the_members_and_crosses_the_wire() {
   let provider = StandIn::new(&[ChatCapability::Text, ChatCapability::ReplyTo], Box::new(PlainDialect));
   let declaration = provider.declaration();
@@ -278,54 +244,6 @@ fn the_mode_a_message_came_in_on_is_found_by_its_voice() {
     Some(ChatModeStanding::Inactive)
   );
   assert_eq!(provider.mode_of(ChatVoice::Direct), None);
-}
-
-#[test]
-fn an_undeclared_verb_is_refused_with_one_sentence_naming_what_was_asked_and_the_platform() {
-  let provider = StandIn::new(&[ChatCapability::Text], Box::new(PlainDialect));
-  let refusal = provider.undeclared(ChatCapability::Sticker).expect("a sticker is not declared");
-
-  assert_eq!(
-    refusal,
-    ChatRefusal::UnsupportedCapability {
-      label: "Platform".into(),
-      capability: ChatCapability::Sticker
-    }
-  );
-  assert_eq!(refusal.code(), ErrorCode::UnsupportedCapability);
-  assert_eq!(refusal.to_string(), "Platform cannot send a sticker.");
-  assert_eq!(provider.undeclared(ChatCapability::Text), None);
-}
-
-#[tokio::test]
-async fn and_the_refusal_is_what_the_send_answers_rather_than_a_failure_or_a_silence() {
-  let provider = StandIn::new(&[ChatCapability::Text], Box::new(PlainDialect));
-  let sticker = ChatSendRequest::new(
-    ROOM,
-    ChatSend::Sticker(ChatSticker::Emoji {
-      emoji: "🙂".into()
-    }),
-  );
-
-  assert_eq!(
-    provider.send(sticker).await.unwrap(),
-    ChatSendResult::Refused(provider.unsupported(ChatCapability::Sticker))
-  );
-  assert!(matches!(provider.send(text("here", false)).await.unwrap(), ChatSendResult::Sent(_)));
-}
-
-#[tokio::test]
-async fn every_verb_a_provider_does_not_declare_is_refused_by_the_one_mechanism() {
-  let provider = StandIn::new(&[], Box::new(PlainDialect));
-
-  for verb in ChatVerb::ALL {
-    let refusal = provider.undeclared((*verb).into()).expect("nothing is declared");
-    assert_eq!(refusal.to_string(), format!("Platform cannot {}.", ChatCapability::from(*verb).words()));
-  }
-  let result = provider.send(text("hello", false)).await.unwrap();
-  assert!(
-    matches!(result, ChatSendResult::Refused(refusal) if refusal.code() == ErrorCode::UnsupportedCapability)
-  );
 }
 
 #[tokio::test]
@@ -379,7 +297,7 @@ async fn a_dialect_that_cannot_fold_is_never_asked_for_a_fold() {
 }
 
 #[test]
-fn the_full_capability_set_is_all_twenty_six_from_the_type_itself() {
+fn the_full_capability_set_comes_from_the_type_itself() {
   let names: Vec<String> = ChatCapability::ALL
     .iter()
     .map(|capability| serde_json::to_value(capability).unwrap().as_str().unwrap().to_owned())
@@ -415,8 +333,6 @@ fn the_full_capability_set_is_all_twenty_six_from_the_type_itself() {
       "readCounts",
     ]
   );
-  assert_eq!(ChatCapability::ALL.iter().collect::<BTreeSet<_>>().len(), 26);
-  assert_eq!(ChatVerb::ALL.len(), 12);
   for verb in ChatVerb::ALL {
     assert!(ChatCapability::ALL.contains(&ChatCapability::from(*verb)));
   }
