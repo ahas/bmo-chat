@@ -52,3 +52,8 @@ and reads what it answers, the same way in every unit.
   `user:<id>` also whether it acts for them and they hold it.
 - **`opens_to_anyone`** says whether the unit's own lines give a relation to `public:anyone`, so a route open to
   everyone, as a health route, is opened from the unit's file with the account service asked of nothing.
+
+## What attaches
+
+A service's attachment, the owner records and following them are stated in bmo-app-sdk's `docs/attach.md`, whose
+client is that repository's `bmo-app-attach`; this library carries none of it.
