@@ -83,9 +83,7 @@ impl PeopleQuery {
 
   /// The search's query carrying a person's messenger account, its members laid flat as a query takes them.
   pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
-    self.messenger_mode = account.map(|account| account.mode);
-    self.messenger_handle = account.and_then(|account| account.handle.clone());
-    self.messenger_node = account.and_then(|account| account.node.clone());
+    (self.messenger_mode, self.messenger_handle, self.messenger_node) = flattened(account);
     self
   }
 
@@ -161,9 +159,7 @@ pub struct ChatMessengerAccount {
 impl ContactsQuery {
   /// The listing's query carrying a person's messenger account, its members laid flat as a query takes them.
   pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
-    self.messenger_mode = account.map(|account| account.mode);
-    self.messenger_handle = account.and_then(|account| account.handle.clone());
-    self.messenger_node = account.and_then(|account| account.node.clone());
+    (self.messenger_mode, self.messenger_handle, self.messenger_node) = flattened(account);
     self
   }
 
@@ -192,6 +188,18 @@ pub(crate) fn laid_flat(
     }
     None => Ok(None),
   }
+}
+
+/// A person's messenger account laid flat, as the `messengerMode`, `messengerHandle` and `messengerNode` of a
+/// query.
+pub(crate) fn flattened(
+  account: Option<&ChatMessengerAccount>,
+) -> (Option<ChatAccountWay>, Option<String>, Option<String>) {
+  (
+    account.map(|account| account.mode),
+    account.and_then(|account| account.handle.clone()),
+    account.and_then(|account| account.node.clone()),
+  )
 }
 
 /// The query of `GET /attached-person`: the person's messenger account a call hands, its members laid flat as a query

@@ -4,7 +4,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::contacts::{ChatAccountWay, ChatMessengerAccount, laid_flat};
+use crate::contacts::{ChatAccountWay, ChatMessengerAccount, flattened, laid_flat};
 use crate::dialect::ChatMarkup;
 use crate::modes::ChatVoice;
 
@@ -83,9 +83,7 @@ pub struct AccountRoomsQuery {
 impl AccountRoomsQuery {
   /// The listing's query carrying a person's messenger account, its members laid flat as a query takes them.
   pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
-    self.messenger_mode = account.map(|account| account.mode);
-    self.messenger_handle = account.and_then(|account| account.handle.clone());
-    self.messenger_node = account.and_then(|account| account.node.clone());
+    (self.messenger_mode, self.messenger_handle, self.messenger_node) = flattened(account);
     self
   }
 

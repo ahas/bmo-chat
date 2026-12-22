@@ -9,16 +9,16 @@ use axum::Router;
 use axum::body::Bytes;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::header::RETRY_AFTER;
 use axum::http::{Method, StatusCode, Uri};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Json, Response};
-use axum::routing::{get, post, put};
+use axum::routing::{MethodRouter, get, post, put};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::admission::{Admission, Standing};
 use crate::bodies::Page;
-use crate::error::{ErrorCode, RETRY_AFTER_SECONDS, WireError};
+use crate::error::{ErrorCode, WireError};
 use crate::file_body::FileBody;
 use crate::message::{GatheredPatch, HandedMessage, MessageFile};
 use crate::parts::arrived;
@@ -152,13 +152,31 @@ pub fn receiver_router(receiver: Arc<dyn ChatReceiver>, admission: impl Into<Adm
     .route("/accounts/{account_id}", get(account))
     .route("/accounts/{account_id}/own-node", get(own_node))
     .route("/rooms/{room_id}/messages/{message_id}", put(hand_over).patch(gathered))
-    .route("/avatar-changes", post(avatars_changed))
-    .route("/reaction-changes", post(reactions_changed))
-    .route("/deletions", post(deleted))
+    .route(
+      "/avatar-changes",
+      told(|receiver, change: AvatarChange| async move { receiver.avatars_changed(change).await }),
+    )
+    .route(
+      "/reaction-changes",
+      told(|receiver, change: ReactionChange| async move { receiver.reactions_changed(change).await }),
+    )
+    .route(
+      "/deletions",
+      told(|receiver, change: Deletion| async move { receiver.deleted(change).await }),
+    )
     .route("/room-moves", post(room_moved))
-    .route("/typing-marks", post(typing_marked))
-    .route("/presence-changes", post(presence_changed))
-    .route("/read-changes", post(reads_changed))
+    .route(
+      "/typing-marks",
+      told(|receiver, change: TypingMark| async move { receiver.typing_marked(change).await }),
+    )
+    .route(
+      "/presence-changes",
+      told(|receiver, change: PresenceChange| async move { receiver.presence_changed(change).await }),
+    )
+    .route(
+      "/read-changes",
+      told(|receiver, change: ReadChange| async move { receiver.reads_changed(change).await }),
+    )
     .fallback(no_route)
     .method_not_allowed_fallback(no_route)
     .layer(DefaultBodyLimit::disable())
@@ -172,78 +190,64 @@ struct Served {
   admission: Admission,
 }
 
-/// An answer in the error shape, with its code's status and, for `not-ready`, a `Retry-After`.
-struct Answer(WireError);
-
-impl IntoResponse for Answer {
-  fn into_response(self) -> Response {
-    let Answer(error) = self;
-    let status = StatusCode::from_u16(error.code.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
-    let not_ready = error.code == ErrorCode::NotReady;
-    let mut response = (status, Json(error)).into_response();
-    if not_ready {
-      response.headers_mut().insert(RETRY_AFTER, RETRY_AFTER_SECONDS.into());
-    }
-    response
-  }
-}
-
-impl From<WireError> for Answer {
-  fn from(error: WireError) -> Self {
-    Answer(error)
-  }
-}
-
-type Answered<T> = Result<Json<T>, Answer>;
+type Answered<T> = Result<Json<T>, WireError>;
 
 async fn authorized(State(served): State<Served>, request: Request, next: Next) -> Response {
   match served.admission.stand(request.headers(), request.method(), request.uri().path()).await {
     Standing::Admitted => next.run(request).await,
     Standing::Missing => {
-      Answer(WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong."))
+      WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong.").into_response()
+    }
+    Standing::Refused => {
+      WireError::new(ErrorCode::Forbidden, "The key is known, but its unit may not make this call.")
         .into_response()
     }
-    Standing::Refused => Answer(WireError::new(
-      ErrorCode::Forbidden,
-      "The key is known, but its unit may not make this call.",
-    ))
-    .into_response(),
   }
 }
 
-async fn no_route(request: Request) -> Answer {
+async fn no_route(request: Request) -> WireError {
   no_route_at(request.method().as_str(), request.uri().path())
 }
 
-fn no_route_at(method: &str, path: &str) -> Answer {
-  Answer(WireError::new(ErrorCode::NoRoute, format!("There is no route at {method} {path}.")))
+fn no_route_at(method: &str, path: &str) -> WireError {
+  WireError::new(ErrorCode::NoRoute, format!("There is no route at {method} {path}."))
 }
 
 /// The body read as the shape the route takes.
-fn read<T: DeserializeOwned>(body: &Bytes) -> Result<T, Answer> {
+fn read<T: DeserializeOwned>(body: &Bytes) -> Result<T, WireError> {
   serde_json::from_slice(body).map_err(|error| {
-    Answer(WireError::new(
-      ErrorCode::BadRequest,
-      format!("The body is not the shape this route takes: {error}."),
-    ))
+    WireError::new(ErrorCode::BadRequest, format!("The body is not the shape this route takes: {error}."))
   })
 }
 
 /// The query read as the shape the route takes.
-fn query<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, Answer> {
+fn query<T>(query: Result<Query<T>, QueryRejection>) -> Result<T, WireError> {
   let Query(query) = query.map_err(|rejection| {
-    Answer(WireError::new(
+    WireError::new(
       ErrorCode::BadRequest,
       format!("The query is not the shape this route takes: {rejection}."),
-    ))
+    )
   })?;
   Ok(query)
 }
 
 /// The path's keys, where they are numbers; a key that is not names no route.
-fn keys<T>(method: &Method, uri: &Uri, path: Result<Path<T>, PathRejection>) -> Result<T, Answer> {
+fn keys<T>(method: &Method, uri: &Uri, path: Result<Path<T>, PathRejection>) -> Result<T, WireError> {
   let Path(keys) = path.map_err(|_| no_route_at(method.as_str(), uri.path()))?;
   Ok(keys)
+}
+
+/// The page of what `list` gives, asked for one item past `limit` to tell whether more stand past it.
+async fn paged<T, F>(limit: Option<u32>, list: impl FnOnce(Option<u32>) -> F) -> Answered<Page<T>>
+where
+  F: Future<Output = Result<Vec<T>, WireError>>,
+{
+  let mut items = list(limit.map(|limit| limit.saturating_add(1))).await?;
+  let more = limit.is_some_and(|limit| items.len() > limit as usize);
+  if let Some(limit) = limit {
+    items.truncate(limit as usize);
+  }
+  Ok(Json(Page { items, more }))
 }
 
 async fn rooms(
@@ -251,19 +255,7 @@ async fn rooms(
   asked: Result<Query<RoomsQuery>, QueryRejection>,
 ) -> Answered<Page<ReceiverRoom>> {
   let asked = query(asked)?;
-  let limit = asked.limit;
-  let mut items = served
-    .receiver
-    .rooms(RoomsQuery {
-      limit: limit.map(|limit| limit.saturating_add(1)),
-      ..asked
-    })
-    .await?;
-  let more = limit.is_some_and(|limit| items.len() > limit as usize);
-  if let Some(limit) = limit {
-    items.truncate(limit as usize);
-  }
-  Ok(Json(Page { items, more }))
+  paged(asked.limit, |limit| served.receiver.rooms(RoomsQuery { limit, ..asked })).await
 }
 
 async fn room(
@@ -275,9 +267,8 @@ async fn room(
 ) -> Answered<ReceiverRoom> {
   let room_id = keys(&method, &uri, path)?;
   let room = served.receiver.room(room_id, query(asked)?).await?;
-  let room = room.ok_or_else(|| {
-    Answer(WireError::new(ErrorCode::NotFound, format!("Nothing is held of room {room_id}.")))
-  })?;
+  let room = room
+    .ok_or_else(|| WireError::new(ErrorCode::NotFound, format!("Nothing is held of room {room_id}.")))?;
   Ok(Json(room))
 }
 
@@ -286,19 +277,7 @@ async fn accounts(
   asked: Result<Query<AccountsQuery>, QueryRejection>,
 ) -> Answered<Page<ReceiverAccount>> {
   let asked = query(asked)?;
-  let limit = asked.limit;
-  let mut items = served
-    .receiver
-    .accounts(AccountsQuery {
-      limit: limit.map(|limit| limit.saturating_add(1)),
-      ..asked
-    })
-    .await?;
-  let more = limit.is_some_and(|limit| items.len() > limit as usize);
-  if let Some(limit) = limit {
-    items.truncate(limit as usize);
-  }
-  Ok(Json(Page { items, more }))
+  paged(asked.limit, |limit| served.receiver.accounts(AccountsQuery { limit, ..asked })).await
 }
 
 async fn account(
@@ -311,10 +290,7 @@ async fn account(
   let account_id = keys(&method, &uri, path)?;
   let account = served.receiver.account(account_id, query(asked)?).await?;
   let account = account.ok_or_else(|| {
-    Answer(WireError::new(
-      ErrorCode::NotFound,
-      format!("Nothing is asked of account {account_id}."),
-    ))
+    WireError::new(ErrorCode::NotFound, format!("Nothing is asked of account {account_id}."))
   })?;
 
   Ok(Json(account))
@@ -330,10 +306,7 @@ async fn own_node(
   let account_id = keys(&method, &uri, path)?;
   let own = served.receiver.own_node(account_id, query(asked)?).await?;
   let own = own.ok_or_else(|| {
-    Answer(WireError::new(
-      ErrorCode::NotFound,
-      format!("No own PC is held for account {account_id}."),
-    ))
+    WireError::new(ErrorCode::NotFound, format!("No own PC is held for account {account_id}."))
   })?;
 
   Ok(Json(own))
@@ -348,7 +321,7 @@ async fn hand_over(
   path: Result<Path<(i64, i64)>, PathRejection>,
   asked: Result<Query<HandoverQuery>, QueryRejection>,
   body: Request,
-) -> Result<(StatusCode, Json<HandedMessage>), Answer> {
+) -> Result<(StatusCode, Json<HandedMessage>), WireError> {
   let (room_id, message_id) = keys(&method, &uri, path)?;
   let HandoverQuery { account_id } = query(asked)?;
   let message: HandedMessage = arrived(body, &served.receiver.spool()).await?;
@@ -375,12 +348,11 @@ async fn gathered(
 }
 
 /// Nothing where every file carries its bytes; a bad request naming the first that does not.
-fn carried(files: &[MessageFile]) -> Result<(), Answer> {
+fn carried(files: &[MessageFile]) -> Result<(), WireError> {
   match files.iter().find(|file| file.bytes.is_withheld()) {
-    Some(file) => Err(Answer(WireError::new(
-      ErrorCode::BadRequest,
-      format!("The file {} carries no bytes.", file.id),
-    ))),
+    Some(file) => {
+      Err(WireError::new(ErrorCode::BadRequest, format!("The file {} carries no bytes.", file.id)))
+    }
     None => Ok(()),
   }
 }
@@ -393,72 +365,31 @@ fn withheld(mut message: HandedMessage) -> HandedMessage {
   message
 }
 
-async fn avatars_changed(
-  State(served): State<Served>,
-  body: Bytes,
-) -> Result<(StatusCode, Json<AvatarChange>), Answer> {
-  let change: AvatarChange = read(&body)?;
-  served.receiver.avatars_changed(change.clone()).await?;
-  Ok((StatusCode::CREATED, Json(change)))
-}
-
-async fn reactions_changed(
-  State(served): State<Served>,
-  body: Bytes,
-) -> Result<(StatusCode, Json<ReactionChange>), Answer> {
-  let change: ReactionChange = read(&body)?;
-  served.receiver.reactions_changed(change.clone()).await?;
-  Ok((StatusCode::CREATED, Json(change)))
-}
-
-async fn deleted(
-  State(served): State<Served>,
-  body: Bytes,
-) -> Result<(StatusCode, Json<Deletion>), Answer> {
-  let deletion: Deletion = read(&body)?;
-  served.receiver.deleted(deletion.clone()).await?;
-  Ok((StatusCode::CREATED, Json(deletion)))
-}
-
 async fn room_moved(
   State(served): State<Served>,
   body: Bytes,
-) -> Result<(StatusCode, Json<RoomMove>), Answer> {
+) -> Result<(StatusCode, Json<RoomMove>), WireError> {
   let moved: RoomMove = read(&body)?;
 
   if moved.from_room_id == moved.to_room_id {
-    return Err(Answer(WireError::new(
+    return Err(WireError::new(
       ErrorCode::BadRequest,
       format!("The room {} cannot move to its own number.", moved.from_room_id),
-    )));
+    ));
   }
   served.receiver.room_moved(moved.clone()).await?;
   Ok((StatusCode::CREATED, Json(moved)))
 }
 
-async fn typing_marked(
-  State(served): State<Served>,
-  body: Bytes,
-) -> Result<(StatusCode, Json<TypingMark>), Answer> {
-  let mark: TypingMark = read(&body)?;
-  served.receiver.typing_marked(mark.clone()).await?;
-  Ok((StatusCode::CREATED, Json(mark)))
-}
-
-async fn presence_changed(
-  State(served): State<Served>,
-  body: Bytes,
-) -> Result<(StatusCode, Json<PresenceChange>), Answer> {
-  let change: PresenceChange = read(&body)?;
-  served.receiver.presence_changed(change.clone()).await?;
-  Ok((StatusCode::CREATED, Json(change)))
-}
-
-async fn reads_changed(
-  State(served): State<Served>,
-  body: Bytes,
-) -> Result<(StatusCode, Json<ReadChange>), Answer> {
-  let change: ReadChange = read(&body)?;
-  served.receiver.reads_changed(change.clone()).await?;
-  Ok((StatusCode::CREATED, Json(change)))
+/// A route that hands the receiving side what a provider tells and, once taken, answers it back as 201.
+fn told<T, F>(tell: fn(Arc<dyn ChatReceiver>, T) -> F) -> MethodRouter<Served>
+where
+  T: Clone + DeserializeOwned + Serialize + Send + 'static,
+  F: Future<Output = Result<(), WireError>> + Send + 'static,
+{
+  post(move |State(served): State<Served>, body: Bytes| async move {
+    let change: T = read(&body)?;
+    tell(served.receiver, change.clone()).await?;
+    Ok::<_, WireError>((StatusCode::CREATED, Json(change)))
+  })
 }

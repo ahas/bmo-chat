@@ -1,5 +1,8 @@
 //! The body of every answer that is not a success.
 
+use axum::http::StatusCode;
+use axum::http::header::RETRY_AFTER;
+use axum::response::{IntoResponse, Json, Response};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray;
@@ -149,5 +152,18 @@ impl WireError {
       code,
       error: error.into(),
     }
+  }
+}
+
+/// The error shape as an answer, with its code's status and, for `not-ready`, a `Retry-After`.
+impl IntoResponse for WireError {
+  fn into_response(self) -> Response {
+    let status = StatusCode::from_u16(self.code.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
+    let not_ready = self.code == ErrorCode::NotReady;
+    let mut response = (status, Json(self)).into_response();
+    if not_ready {
+      response.headers_mut().insert(RETRY_AFTER, RETRY_AFTER_SECONDS.into());
+    }
+    response
   }
 }

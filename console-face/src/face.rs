@@ -186,7 +186,7 @@ async fn screens(State(face): State<Arc<Inner>>, request: Request, next: Next) -
     method: request.method(),
     path: request.uri().path(),
   };
-  if face.guard.standing(request.headers(), &call).await.is_console()
+  if face.guard.standing(request.headers(), &call).await
     && !face.guard.shared(request.method(), request.uri().path())
     && let Err(refusal) = face.guard.reader(request.headers())
   {

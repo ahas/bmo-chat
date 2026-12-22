@@ -53,14 +53,6 @@ pub struct ContactsQuery {
   pub messenger_node: Option<String>,
 }
 
-impl ContactsQuery {
-  /// The page of `listed` this query asks for: in ascending order of contact number, each contact once, only
-  /// those after the cursor, and at most `limit`. `more` says whether contacts stand past the page's last.
-  pub fn page(&self, listed: Vec<ChatContact>) -> Page<ChatContact> {
-    Page::numbered(listed, |contact| contact.id, self.after, self.limit)
-  }
-}
-
 /// The query of `GET /people`: the people the platform offers under `name`, found for the account `accountId`
 /// names, or for the provider's own where it names none, through the person's messenger account where the
 /// person set one.
@@ -94,9 +86,7 @@ impl PeopleQuery {
 
   /// The search's query carrying a person's messenger account, its members laid flat as a query takes them.
   pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
-    self.messenger_mode = account.map(|account| account.mode);
-    self.messenger_handle = account.and_then(|account| account.handle.clone());
-    self.messenger_node = account.and_then(|account| account.node.clone());
+    (self.messenger_mode, self.messenger_handle, self.messenger_node) = flattened(account);
     self
   }
 
@@ -209,11 +199,15 @@ pub struct ChatMessengerAccount {
 }
 
 impl ContactsQuery {
+  /// The page of `listed` this query asks for: in ascending order of contact number, each contact once, only
+  /// those after the cursor, and at most `limit`. `more` says whether contacts stand past the page's last.
+  pub fn page(&self, listed: Vec<ChatContact>) -> Page<ChatContact> {
+    Page::numbered(listed, |contact| contact.id, self.after, self.limit)
+  }
+
   /// The listing's query carrying a person's messenger account, its members laid flat as a query takes them.
   pub fn through(mut self, account: Option<&ChatMessengerAccount>) -> Self {
-    self.messenger_mode = account.map(|account| account.mode);
-    self.messenger_handle = account.and_then(|account| account.handle.clone());
-    self.messenger_node = account.and_then(|account| account.node.clone());
+    (self.messenger_mode, self.messenger_handle, self.messenger_node) = flattened(account);
     self
   }
 
@@ -242,6 +236,18 @@ pub(crate) fn laid_flat(
     }
     None => Ok(None),
   }
+}
+
+/// A person's messenger account laid flat, as the `messengerMode`, `messengerHandle` and `messengerNode` of a
+/// query.
+pub(crate) fn flattened(
+  account: Option<&ChatMessengerAccount>,
+) -> (Option<ChatAccountWay>, Option<String>, Option<String>) {
+  (
+    account.map(|account| account.mode),
+    account.and_then(|account| account.handle.clone()),
+    account.and_then(|account| account.node.clone()),
+  )
 }
 
 /// The query of `GET /attached-person`: the person's messenger account a call hands, its members laid flat as a query

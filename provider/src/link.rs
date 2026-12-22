@@ -18,61 +18,13 @@ use crate::capability::ChatCapability;
 use crate::error::{ErrorCode, WireError};
 use crate::message::{GatheredPatch, HandedMessage};
 use crate::parts::Outgoing;
+use crate::patience::ChatPatience;
 use crate::presence::{PresenceChange, TypingMark};
 use crate::provider::{ChatFailure, ChatProvider, ChatReceiver};
 use crate::receiver_bodies::{
   AccountQuery, AccountsQuery, AvatarChange, Deletion, HandoverQuery, HeldMessage, OwnNode, ReactionChange,
   ReadChange, ReceiverAccount, ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
-
-/// How a wait between two offers of a request is spent. The link counts the time it has waited by the
-/// intervals it asked for, never by reading a clock, so a waiter that returns at once makes a whole window
-/// pass at once.
-#[async_trait]
-pub trait ChatWait: Send + Sync {
-  async fn wait(&self, interval: Duration);
-}
-
-/// Waits on the real clock.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct RealClock;
-
-#[async_trait]
-impl ChatWait for RealClock {
-  async fn wait(&self, interval: Duration) {
-    tokio::time::sleep(interval).await;
-  }
-}
-
-/// How long a request whose connection was refused keeps being offered, and how often.
-#[derive(Clone)]
-pub struct ChatPatience {
-  /// The most time spent waiting before the request is given up.
-  pub window: Duration,
-  /// The wait before each new offer; zero offers a request only once.
-  pub every: Duration,
-  pub waiter: Arc<dyn ChatWait>,
-}
-
-impl Default for ChatPatience {
-  /// Two minutes, offered every two seconds, on the real clock.
-  fn default() -> Self {
-    Self {
-      window: Duration::from_secs(120),
-      every: Duration::from_secs(2),
-      waiter: Arc::new(RealClock),
-    }
-  }
-}
-
-impl fmt::Debug for ChatPatience {
-  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    f.debug_struct("ChatPatience")
-      .field("window", &self.window)
-      .field("every", &self.every)
-      .finish_non_exhaustive()
-  }
-}
 
 /// Why a call did not reach the receiving side, or was not taken or answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,6 +73,19 @@ impl fmt::Display for LinkFailure {
 }
 
 impl std::error::Error for LinkFailure {}
+
+impl LinkFailure {
+  /// The code of the error shape the receiving side answered with, where it answered with one.
+  pub fn code(&self) -> Option<ErrorCode> {
+    match self {
+      Self::Answered {
+        answer: Some(answer),
+        ..
+      } => Some(answer.code),
+      _ => None,
+    }
+  }
+}
 
 /// The receiving side as a provider reaches it: the receiving-side routes at a base address, behind its
 /// token. The provider's own configuration gives both.
@@ -277,6 +242,21 @@ impl ChatReceiverLink {
     }
   }
 
+  /// Hands a message over at its own address, a 201 answer saying it was not held before.
+  async fn put_message(
+    &self,
+    room_id: i64,
+    message_id: i64,
+    call: Call,
+  ) -> Result<HeldMessage, ChatFailure> {
+    let route = format!("rooms/{room_id}/messages/{message_id}");
+    let (status, message) = self.call(Method::PUT, &route, call).await?;
+    Ok(HeldMessage {
+      created: status == 201,
+      message,
+    })
+  }
+
   /// Makes the call and decodes a successful answer as the route's.
   async fn call<T: DeserializeOwned>(
     &self,
@@ -339,13 +319,7 @@ impl ChatReceiver for ChatReceiverLink {
     message_id: i64,
     message: HandedMessage,
   ) -> Result<HeldMessage, ChatFailure> {
-    let route = format!("rooms/{room_id}/messages/{message_id}");
-    let call = Call::body(&message);
-    let (status, message) = self.call(Method::PUT, &route, call).await?;
-    Ok(HeldMessage {
-      created: status == 201,
-      message,
-    })
+    self.put_message(room_id, message_id, Call::body(&message)).await
   }
 
   async fn hand_over_through(
@@ -355,16 +329,10 @@ impl ChatReceiver for ChatReceiverLink {
     account_id: i64,
     message: HandedMessage,
   ) -> Result<HeldMessage, ChatFailure> {
-    let route = format!("rooms/{room_id}/messages/{message_id}");
     let asked = HandoverQuery {
       account_id: Some(account_id),
     };
-    let call = Call::body_with(&message, &asked);
-    let (status, message) = self.call(Method::PUT, &route, call).await?;
-    Ok(HeldMessage {
-      created: status == 201,
-      message,
-    })
+    self.put_message(room_id, message_id, Call::body_with(&message, &asked)).await
   }
 
   async fn gathered(
@@ -401,13 +369,7 @@ impl ChatReceiver for ChatReceiverLink {
     match self.call(Method::POST, "room-moves", Call::body(&moved)).await {
       Ok((_, IgnoredAny)) => Ok(()),
       // A receiving side that serves no such route moves no room.
-      Err(LinkFailure::Answered {
-        answer: Some(WireError {
-          code: ErrorCode::NoRoute,
-          ..
-        }),
-        ..
-      }) => Ok(()),
+      Err(failure) if failure.code() == Some(ErrorCode::NoRoute) => Ok(()),
       Err(failure) => Err(failure.into()),
     }
   }
@@ -428,13 +390,7 @@ impl ChatReceiver for ChatReceiverLink {
     let call = Call::query(&query);
     match self.call(Method::GET, &format!("rooms/{room_id}"), call).await {
       Ok((_, room)) => Ok(Some(room)),
-      Err(LinkFailure::Answered {
-        answer: Some(WireError {
-          code: ErrorCode::NotFound,
-          ..
-        }),
-        ..
-      }) => Ok(None),
+      Err(failure) if failure.code() == Some(ErrorCode::NotFound) => Ok(None),
       Err(failure) => Err(failure.into()),
     }
   }
@@ -450,13 +406,7 @@ impl ChatReceiver for ChatReceiverLink {
     match self.call(Method::GET, "accounts", call).await {
       Ok((_, page)) => Ok(page),
       // A receiving side that serves no such route asks no account to be read.
-      Err(LinkFailure::Answered {
-        answer: Some(WireError {
-          code: ErrorCode::NoRoute,
-          ..
-        }),
-        ..
-      }) => Ok(Page {
+      Err(failure) if failure.code() == Some(ErrorCode::NoRoute) => Ok(Page {
         items: Vec::new(),
         more: false,
       }),
@@ -474,14 +424,7 @@ impl ChatReceiver for ChatReceiverLink {
     match self.call(Method::GET, &route, call).await {
       Ok((_, account)) => Ok(Some(account)),
       // A receiving side answering `not-found`, or serving no such route, asks nothing of the account.
-      Err(LinkFailure::Answered {
-        answer:
-          Some(WireError {
-            code: ErrorCode::NoRoute | ErrorCode::NotFound,
-            ..
-          }),
-        ..
-      }) => Ok(None),
+      Err(failure) if matches!(failure.code(), Some(ErrorCode::NoRoute | ErrorCode::NotFound)) => Ok(None),
       Err(failure) => Err(failure.into()),
     }
   }
@@ -492,14 +435,7 @@ impl ChatReceiver for ChatReceiverLink {
     match self.call(Method::GET, &route, call).await {
       Ok((_, own)) => Ok(Some(own)),
       // A receiving side answering `not-found`, or serving no such route, holds no own PC for the person.
-      Err(LinkFailure::Answered {
-        answer:
-          Some(WireError {
-            code: ErrorCode::NoRoute | ErrorCode::NotFound,
-            ..
-          }),
-        ..
-      }) => Ok(None),
+      Err(failure) if matches!(failure.code(), Some(ErrorCode::NoRoute | ErrorCode::NotFound)) => Ok(None),
       Err(failure) => Err(failure.into()),
     }
   }

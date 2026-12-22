@@ -20,6 +20,7 @@ mod message;
 mod modes;
 mod numbering;
 mod parts;
+mod patience;
 mod plain;
 mod presence;
 mod provider;
@@ -43,7 +44,7 @@ pub use declaration::{ChatDeclaration, ChatNodeProbe, ChatRegistration, ChatSign
 pub use dialect::{ChatDialect, ChatDialectDeclaration, ChatDialectLimits, ChatMarkup};
 pub use error::{ErrorCode, RETRY_AFTER_SECONDS, WireError};
 pub use file_body::{FileBody, StoredFile};
-pub use link::{ChatPatience, ChatReceiverLink, ChatWait, LinkFailure, RealClock};
+pub use link::{ChatReceiverLink, LinkFailure};
 pub use media::{ChatMediaRequest, ChatMediaResult, FilesQuery};
 pub use members::{ChatMember, ChatMembers, ChatMembersResult};
 pub use message::{
@@ -52,6 +53,7 @@ pub use message::{
 };
 pub use modes::{ChatModeStanding, ChatReach, ChatReadMode, ChatVoice};
 pub use numbering::{ChatNumberRange, ChatNumberRanges, ChatNumberSpace, ChatNumbering};
+pub use patience::{ChatPatience, ChatWait, RealClock};
 pub use plain::PlainDialect;
 pub use presence::{
   ChatPresence, ChatPresenceState, PersonPresence, PresenceChange, TYPING_MARK_LASTS_MS, TypingMark,

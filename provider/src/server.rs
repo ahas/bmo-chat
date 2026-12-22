@@ -22,7 +22,8 @@ use crate::bodies::{
 };
 use crate::capability::ChatCapability;
 use crate::contacts::{
-  AttachedQuery, ChatAttached, ChatContact, ChatStartRequest, ChatStartResult, ContactsQuery, PeopleQuery,
+  AttachedQuery, ChatAttached, ChatContact, ChatMessengerAccount, ChatStartRequest, ChatStartResult,
+  ContactsQuery, PeopleQuery,
 };
 use crate::declaration::ChatDeclaration;
 use crate::error::{ErrorCode, WireError};
@@ -30,6 +31,7 @@ use crate::media::{ChatMediaRequest, ChatMediaResult, FilesQuery};
 use crate::members::{ChatMembers, ChatMembersResult};
 use crate::parts::{Outgoing, arrived};
 use crate::provider::{ChatFailure, ChatProvider};
+use crate::refusal::ChatRefusal;
 use crate::send::{ChatSendRequest, ChatSendResult, ChatSent};
 
 /// The provider routes over `provider`, each answering only a request that carries the admission's token as its
@@ -141,6 +143,26 @@ fn ready(served: &Served) -> Result<&dyn ChatProvider, WireError> {
   Err(WireError::new(ErrorCode::NotReady, error))
 }
 
+/// The error of a refusal, where there is one.
+fn allowed(refusal: Option<ChatRefusal>) -> Result<(), WireError> {
+  match refusal {
+    Some(refusal) => Err(refusal.into()),
+    None => Ok(()),
+  }
+}
+
+/// The person's messenger account a query was read to carry, where the provider attaches it.
+fn messenger(
+  provider: &dyn ChatProvider,
+  read: Result<Option<ChatMessengerAccount>, String>,
+) -> Result<Option<ChatMessengerAccount>, WireError> {
+  let messenger = read.map_err(|why| {
+    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
+  })?;
+  allowed(provider.unattached(messenger.as_ref()))?;
+  Ok(messenger)
+}
+
 async fn declaration(State(served): State<Served>) -> Json<ChatDeclaration> {
   Json(served.provider.declaration())
 }
@@ -157,15 +179,9 @@ async fn send(
 ) -> Result<(StatusCode, Json<ChatSent>), WireError> {
   let request: ChatSendRequest = arrived(body, &served.provider.spool()).await?;
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(request.send.kind().into()) {
-    return Err(refusal.into());
-  }
-  if let Some(refusal) = provider.unnamed(&request) {
-    return Err(refusal.into());
-  }
-  if let Some(refusal) = provider.unattached(request.messenger_account.as_ref()) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(request.send.kind().into()))?;
+  allowed(provider.unnamed(&request))?;
+  allowed(provider.unattached(request.messenger_account.as_ref()))?;
   match provider.send(request).await? {
     ChatSendResult::Sent(sent) => Ok((StatusCode::CREATED, Json(sent))),
     ChatSendResult::Refused(refusal) => Err(refusal.into()),
@@ -189,15 +205,8 @@ async fn account_rooms(
 ) -> Answered<Page<ProviderRoom>> {
   let asked = query(asked)?;
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(ChatCapability::RoomList) {
-    return Err(refusal.into());
-  }
-  let messenger = asked.messenger_account().map_err(|why| {
-    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
-  })?;
-  if let Some(refusal) = provider.unattached(messenger.as_ref()) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(ChatCapability::RoomList))?;
+  let messenger = messenger(provider, asked.messenger_account())?;
   let rooms = provider.account_rooms_through(asked.account_id, messenger.as_ref()).await?;
   Ok(Json(asked.page(rooms)))
 }
@@ -213,12 +222,8 @@ async fn start_chat(
     return Err(WireError::new(ErrorCode::BadRequest, fault));
   }
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(request.start.capability()) {
-    return Err(refusal.into());
-  }
-  if let Some(refusal) = provider.unattached(request.messenger_account.as_ref()) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(request.start.capability()))?;
+  allowed(provider.unattached(request.messenger_account.as_ref()))?;
   match provider.start_chat(request).await? {
     ChatStartResult::Started(room) => Ok((StatusCode::CREATED, Json(room))),
     ChatStartResult::NoContact { contact_id } => Err(WireError::new(
@@ -237,15 +242,8 @@ async fn contacts(
 ) -> Answered<Page<ChatContact>> {
   let asked = query(asked)?;
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(ChatCapability::ContactList) {
-    return Err(refusal.into());
-  }
-  let messenger = asked.messenger_account().map_err(|why| {
-    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
-  })?;
-  if let Some(refusal) = provider.unattached(messenger.as_ref()) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(ChatCapability::ContactList))?;
+  let messenger = messenger(provider, asked.messenger_account())?;
   Ok(Json(asked.page(provider.contacts_through(asked.account_id, messenger.as_ref()).await?)))
 }
 
@@ -262,15 +260,8 @@ async fn people(
     return Err(WireError::new(ErrorCode::BadRequest, "A search for people names no one to find."));
   }
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(ChatCapability::FindPeople) {
-    return Err(refusal.into());
-  }
-  let messenger = asked.messenger_account().map_err(|why| {
-    WireError::new(ErrorCode::BadRequest, format!("The query is not the shape this route takes: {why}."))
-  })?;
-  if let Some(refusal) = provider.unattached(messenger.as_ref()) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(ChatCapability::FindPeople))?;
+  let messenger = messenger(provider, asked.messenger_account())?;
   let items = provider.people(asked.account_id, messenger.as_ref(), name).await?;
   Ok(Json(Page { items, more: false }))
 }
@@ -284,9 +275,7 @@ async fn attached_person(
   let asked = query(asked)?;
   let provider = ready(&served)?;
   let messenger = asked.messenger_account();
-  if let Some(refusal) = provider.unattached(Some(&messenger)) {
-    return Err(refusal.into());
-  }
+  allowed(provider.unattached(Some(&messenger)))?;
   let person_id = provider.attached_person(asked.account_id, &messenger).await?;
   Ok(Json(ChatAttached { person_id }))
 }
@@ -312,9 +301,7 @@ async fn members(
 ) -> Answered<ChatMembers> {
   let room_id = keys(&uri, path)?;
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(ChatCapability::MemberList) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(ChatCapability::MemberList))?;
   match provider.members(room_id).await? {
     ChatMembersResult::Listed(members) => Ok(Json(ChatMembers { members })),
     ChatMembersResult::Unheld { reason } => {
@@ -346,9 +333,7 @@ async fn files(
   let (room_id, message_id) = keys(&uri, path)?;
   let FilesQuery { sent_at } = query(asked)?;
   let provider = ready(&served)?;
-  if let Some(refusal) = provider.undeclared(ChatCapability::FetchMedia) {
-    return Err(refusal.into());
-  }
+  allowed(provider.undeclared(ChatCapability::FetchMedia))?;
   let request = ChatMediaRequest {
     room_id,
     message_id,

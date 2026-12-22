@@ -60,21 +60,17 @@ impl ConsoleCredential {
     self
   }
 
-  /// How a call stands: carrying the credential, a key the console is admitted by, or neither.
-  pub(crate) async fn stand(&self, headers: &HeaderMap, call: &Call<'_>) -> Standing {
+  /// Whether a call is the console's: carrying the credential, or a key the console is admitted by.
+  pub(crate) async fn stand(&self, headers: &HeaderMap, call: &Call<'_>) -> bool {
     if self.carried_by(headers) {
-      return Standing::Credential;
+      return true;
     }
     let (Some(console), Some(Authorization(sent))) =
       (&self.console, headers.typed_get::<Authorization<Bearer>>())
     else {
-      return Standing::Missing;
+      return false;
     };
-    if console.admits(sent.token(), call).await {
-      Standing::Keyed
-    } else {
-      Standing::Missing
-    }
+    console.admits(sent.token(), call).await
   }
 
   /// Whether a call carries the credential, as `Authorization: Bearer` with the scheme in any letter case.
@@ -83,19 +79,6 @@ impl ConsoleCredential {
     headers
       .typed_get::<Authorization<Bearer>>()
       .is_some_and(|sent| digest(sent.token()) == self.digest)
-  }
-}
-
-/// How a call stands against the console's credential.
-pub(crate) enum Standing {
-  Credential,
-  Keyed,
-  Missing,
-}
-
-impl Standing {
-  pub(crate) fn is_console(&self) -> bool {
-    matches!(self, Self::Credential | Self::Keyed)
   }
 }
 
@@ -187,17 +170,14 @@ impl Guard {
     })
   }
 
-  /// How the call stands against the console's credential.
-  pub(crate) async fn standing(&self, headers: &HeaderMap, call: &Call<'_>) -> Standing {
+  /// Whether the call is the console's.
+  pub(crate) async fn standing(&self, headers: &HeaderMap, call: &Call<'_>) -> bool {
     self.credential.stand(headers, call).await
   }
 
   /// The console's credential or its key, refused 401 where the call carries neither.
   pub(crate) async fn console(&self, headers: &HeaderMap, call: &Call<'_>) -> Result<(), Refusal> {
-    match self.standing(headers, call).await {
-      Standing::Credential | Standing::Keyed => Ok(()),
-      Standing::Missing => Err(Refusal::Unauthorized),
-    }
+    if self.standing(headers, call).await { Ok(()) } else { Err(Refusal::Unauthorized) }
   }
 
   /// The manifest's role and owner key, refused 403 where the call does not carry what they ask.

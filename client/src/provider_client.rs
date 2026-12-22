@@ -283,13 +283,7 @@ impl ChatProviderClient {
           bytes: bytes.to_vec(),
         }))
       }
-      Err(ClientFailure::Answered {
-        answer: Some(WireError {
-          code: ErrorCode::NotFound,
-          ..
-        }),
-        ..
-      }) => Ok(None),
+      Err(failure) if failure.code() == Some(ErrorCode::NotFound) => Ok(None),
       Err(failure) => Err(failure),
     }
   }
