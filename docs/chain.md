@@ -42,6 +42,12 @@ and reads what it answers, the same way in every unit.
   reading a health route, the console acting for a person. They stand in the unit's `relations.toml`, each
   `[[relation]]` with `subject`, `relation`, `object` and `why`, read by `read_designed`; a line with a field
   beyond those, or missing one, is refused.
+- **A right on another unit's object is a request** the unit writes in the same file: `subject` is itself,
+  `service:<namespace>`, and `object` what it needs, an object or a slot's facet, `<slot>:<facet>`. The object's
+  owner opens it with the same relation on its own object: `subject = "service:?"` for every unit that asks, a slot's
+  facet for every unit that asks for that facet, or `approved:<slot>:<facet>` for one an administrator allows once;
+  an object ending `:?` takes the asking unit's name. A request nothing opens is kept and gives nothing
+  (bmo-web's `docs/accounts.md`, 「Relations」). These subjects are a declaration's alone.
 - **`declare_relations` sends the whole list** to the account service under the unit's key, `PUT
   /relations/designed` with `Caller-Key`, replacing what the unit declared before. A service not reached or failing
   is `declare_when_answered`'s to ask again after a pause the unit names; a refusal is the error, since asking

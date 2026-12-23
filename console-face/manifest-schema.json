@@ -96,6 +96,14 @@
             "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
             "type": "string"
           },
+          "role": {
+            "description": "The least role a reader holds to be drawn the panel, where it is not the manifest's role.",
+            "enum": [
+              "administrator",
+              "member"
+            ],
+            "type": "string"
+          },
           "title": {
             "description": "The key, in the bundle's words, the panel is headed by; under the bundle's namespace.",
             "minLength": 1,
