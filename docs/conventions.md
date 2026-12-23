@@ -362,30 +362,12 @@ A code means one thing in every service. Each route's document and OpenAPI entry
   of a nightly's pre-release is numeric, and semver orders a numeric identifier before every alphanumeric
   one. `N` counts from 1 within its kind and its `X.Y.Z`.
 - **A version moves only at a release, and a release is the owner's word for the whole set.** A commit, a
-  deploy, a fix, a document change or a contract change moves no version by itself. When the owner declares an
-  alpha, a beta, a release candidate, a stable release or a patch, every repository of the set is tagged
-  `v<version>` on the head of the branch the release is made on, a unit with no change since the last release
-  included, and the release makes no commit: the commit that is live and on main is the one tagged, so nothing
-  is deployed again for it. The release notes stand once, on the index repository's release, unit by unit, and
-  the project's site lists them. Releases are cut by the set's maintainer; no unit of the set carries the
-  means.
+  deploy, a fix, a document change or a contract change moves no version by itself. A release covers every
+  repository of the set, a unit with no change since the last release included, and makes no commit. Its notes
+  stand once, on the index repository's release, unit by unit, and the project's site lists them.
 - **The next version follows semver over the whole set since the last stable release:** a removed or renamed
   route, field, verb or flag of any unit, or a field that becomes required, makes it a major release; a new
   route, field, verb, screen or setting a minor one; fixes alone a patch. The owner's word settles the step.
-- **A release line has a branch of its own.** The first beta of `X.Y.0` cuts `release/X.Y` in every repository
-  at the commit it tags, and main moves on towards the next minor. Every later beta, every release candidate,
-  the stable release and every patch `X.Y.(Z+1)` is made on `release/X.Y`. A fix lands on main first and is
-  then taken onto the release branch, never the other way round.
-- **What each kind must pass before it is made:**
-  - a nightly: each unit's check;
-  - an alpha: what a nightly passes;
-  - a beta: every unit's whole suite, its browser tests among it, and an install rehearsal of each of the
-    three presets;
-  - a release candidate: what a beta passes, no open blocker, an upgrade from the last stable release with
-    every database migration it carries, signed desktop builds, and the documents, the site and the release
-    notes done;
-  - a stable release: the release candidate unchanged for three days, and the owner's approval;
-  - a patch: what a release candidate passes.
 - **A nightly names the next unreleased version,** the one main leads to: the minor above a stable release, as
   `1.1.0-0.nightly.20261124` after `1.0.0`; `X.Y.Z` itself while an alpha of `X.Y.Z` is main's last release; the
   minor above once a beta of `X.Y.Z` has cut its release branch, as `1.2.0-0.nightly.20261201` after
