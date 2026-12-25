@@ -410,7 +410,7 @@ and 500 `failed` where it failed while doing so, beside the codes each route nam
 
 A provider holding a second credential reaches these routes through `ReceiverLinks`: every call goes over the
 first link and, where the receiving side refuses it 401 or 403, once more over the second, whose answer stands.
-Any other answer is the call's. The first such retry of a process is said in the words the provider hands in.
+Any other answer is the call's. The first such retry of a `ReceiverLinks` is said in the words the provider hands in.
 
 ### `GET /rooms`
 
