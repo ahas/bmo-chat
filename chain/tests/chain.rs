@@ -368,3 +368,66 @@ async fn a_keyed_chain_names_its_unit_on_every_ask_beside_the_token() {
   assert!(heard[..4].iter().all(|call| call.2.as_deref() == Some("the-key")), "{heard:?}");
   assert!(heard[4..].iter().all(|call| call.2.is_none()), "{heard:?}");
 }
+
+// An account service that answers a keyed caller check with `status`, and a bare one by holding.
+async fn refusing_keys(status: StatusCode) -> (Chain, Arc<Mutex<Vec<Option<String>>>>) {
+  let heard: Arc<Mutex<Vec<Option<String>>>> = Arc::default();
+  let app = axum::Router::new()
+    .route(
+      "/callers/check",
+      axum::routing::post(
+        move |State(heard): State<Arc<Mutex<Vec<Option<String>>>>>, headers: HeaderMap| async move {
+          let key = header(&headers, "Caller-Key");
+          let answered = if key.is_some() { status } else { StatusCode::OK };
+
+          heard.lock().unwrap().push(key);
+
+          (answered, Json(json!({ "caller": "unit-b", "holds": true })))
+        },
+      ),
+    )
+    .with_state(heard.clone());
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = format!("http://{}", listener.local_addr().unwrap());
+
+  tokio::spawn(async move { axum::serve(listener, app).await });
+
+  (
+    Chain::new(&address, "token", "unit-a", Duration::from_secs(5)).keyed("own".to_owned()),
+    heard,
+  )
+}
+
+#[tokio::test]
+async fn a_caller_check_is_asked_again_without_the_key_only_where_the_key_is_refused() {
+  for status in [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN] {
+    let (chain, heard) = refusing_keys(status).await;
+    let mut told = false;
+    let verdict = chain
+      .check_caller_retried("caller", "viewer", "unit-a/thing:1", None, || told = true)
+      .await
+      .unwrap();
+
+    assert!(verdict.holds && told, "{status}");
+    assert_eq!(*heard.lock().unwrap(), [Some("own".to_owned()), None], "{status}");
+  }
+
+  for status in [
+    StatusCode::NOT_FOUND,
+    StatusCode::INTERNAL_SERVER_ERROR,
+    StatusCode::SERVICE_UNAVAILABLE,
+  ] {
+    let (chain, heard) = refusing_keys(status).await;
+    let asked = chain.check_caller_retried("caller", "viewer", "unit-a/thing:1", None, || {}).await;
+
+    assert!(asked.is_err(), "{status} allows nothing");
+    assert_eq!(heard.lock().unwrap().len(), 1, "{status} is not asked again");
+  }
+
+  let unreached = Chain::new("http://127.0.0.1:1", "token", "unit-a", Duration::from_secs(1))
+    .keyed("own".to_owned())
+    .check_caller_retried("caller", "viewer", "unit-a/thing:1", None, || panic!("no retry"))
+    .await;
+
+  assert!(unreached.is_err());
+}

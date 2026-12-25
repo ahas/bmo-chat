@@ -5,6 +5,7 @@ mod contract;
 mod link;
 mod pieces;
 mod plain;
+mod receiver_links;
 mod refusal;
 mod send;
 mod server;

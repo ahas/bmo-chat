@@ -126,6 +126,37 @@ impl Chain {
     object: &str,
     acting_for: Option<&str>,
   ) -> Result<Verdict, String> {
+    self.asked_caller(key, relation, object, acting_for).await.map_err(|(_, why)| why)
+  }
+
+  /// `check_caller` under the unit's own key and, where the account service refuses the call 401 or 403, once
+  /// more without it, `retried` told first. Any other failure is the answer, and a chain holding no key asks once.
+  pub async fn check_caller_retried(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    acting_for: Option<&str>,
+    retried: impl FnOnce(),
+  ) -> Result<Verdict, String> {
+    match self.asked_caller(key, relation, object, acting_for).await {
+      Err((Some(401 | 403), _)) if self.key.is_some() => {
+        retried();
+
+        self.clone().keyed(None).check_caller(key, relation, object, acting_for).await
+      }
+      answered => answered.map_err(|(_, why)| why),
+    }
+  }
+
+  // The caller check, a failure with the status the service refused it with, where it answered one.
+  async fn asked_caller(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    acting_for: Option<&str>,
+  ) -> Result<Verdict, (Option<u16>, String)> {
     let mut body = json!({ "key": key, "relation": relation, "object": object });
 
     if let Some(person) = acting_for {
@@ -137,17 +168,17 @@ impl Chain {
       .json(&body)
       .send()
       .await
-      .map_err(unreached)?;
-    let status = answer.status();
+      .map_err(|why| (None, unreached(why)))?;
+    let status = answer.status().as_u16();
 
-    if !status.is_success() {
-      return Err(format!("the account service answered {} to the caller check", status.as_u16()));
+    if !answer.status().is_success() {
+      return Err((Some(status), format!("the account service answered {status} to the caller check")));
     }
 
     answer
       .json()
       .await
-      .map_err(|why| format!("the account service's answer does not read: {why}"))
+      .map_err(|why| (None, format!("the account service's answer does not read: {why}")))
   }
 
   /// `PUT /relations/designed` under the unit's `key`: the whole list the unit's design holds, replacing what it

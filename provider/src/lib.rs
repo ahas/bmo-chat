@@ -25,6 +25,7 @@ mod plain;
 mod presence;
 mod provider;
 mod receiver_bodies;
+mod receiver_links;
 mod refusal;
 mod send;
 mod server;
@@ -64,6 +65,7 @@ pub use receiver_bodies::{
   MessageStamp, NumberSpan, OwnNode, PersonReactions, ReactionChange, ReadChange, ReceiverAccount,
   ReceiverRoom, RoomMove, RoomQuery, RoomsQuery,
 };
+pub use receiver_links::ReceiverLinks;
 pub use refusal::{ChatRefusal, MissedPicture, MissedPictureReason};
 pub use send::{
   AlbumItem, ChatMention, ChatSend, ChatSendRequest, ChatSendResult, ChatSent, ChatSticker, StickerItem,

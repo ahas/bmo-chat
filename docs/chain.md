@@ -52,10 +52,14 @@ and reads what it answers, the same way in every unit.
   /relations/designed` with `Caller-Key`, replacing what the unit declared before. A service not reached or failing
   is `declare_when_answered`'s to ask again after a pause the unit names; a refusal is the error, since asking
   again does not change it.
-- **The unit's key** is the file `env/identity/<namespace>.token` of the data root, read by `identity_key`.
+- **The unit's key** is the file `env/identity/<namespace>.token` of the data root, read by `identity_key`; the data
+  root is `data_root`, `BMO_DATA_DIR` or `~/.local/share/bmo/data`. A unit says a called service's refusal of its
+  key once a process with `Retried`.
 - **`check_caller` asks what the unit behind a key may do:** `POST /callers/check` answers the unit the key belongs
   to, none for a key the service does not know, and whether it holds the relation on the object, for a person
-  `user:<id>` also whether it acts for them and they hold it.
+  `user:<id>` also whether it acts for them and they hold it. **`check_caller_retried`** asks the same under the
+  unit's own key and, where the service refuses the call 401 or 403, once more without it, telling the unit that
+  it did; any other failure is the error, and nothing is read as allowed.
 - **`opens_to_anyone`** says whether the unit's own lines give a relation to `public:anyone`, so a route open to
   everyone, as a health route, is opened from the unit's file with the account service asked of nothing.
 

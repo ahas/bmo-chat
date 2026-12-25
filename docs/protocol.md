@@ -408,6 +408,10 @@ its type as `Content-Type`. Where none is kept, or the provider does not declare
 Every receiving-side route can answer 503 `not-ready` where the receiving side cannot take or answer it yet,
 and 500 `failed` where it failed while doing so, beside the codes each route names.
 
+A provider holding a second credential reaches these routes through `ReceiverLinks`: every call goes over the
+first link and, where the receiving side refuses it 401 or 403, once more over the second, whose answer stands.
+Any other answer is the call's. The first such retry of a process is said in the words the provider hands in.
+
 ### `GET /rooms`
 
 The rooms of one provider whose past it may read back, each with the oldest message the receiving side holds
