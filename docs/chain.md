@@ -52,7 +52,8 @@ and reads what it answers, the same way in every unit.
   /relations/designed` with `Caller-Key`, replacing what the unit declared before. A service not reached or failing
   is `declare_when_answered`'s to ask again after a pause the unit names; a refusal is the error, since asking
   again does not change it.
-- **The unit's key** is the file `env/identity/<namespace>.token` of the data root, read by `identity_key`; the data
+- **The unit's key** is the file `env/identity/<namespace>.token` of the data root, read by `identity_key`, or from a file a unit's settings
+  name by `key_file`; the data
   root is `data_root`, `BMO_DATA_DIR` or `~/.local/share/bmo/data`. A unit says a called service's refusal of its
   key once a process with `Retried`.
 - **`check_caller` asks what the unit behind a key may do:** `POST /callers/check` answers the unit the key belongs

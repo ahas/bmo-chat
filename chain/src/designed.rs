@@ -77,8 +77,12 @@ pub fn read_designed(text: &str) -> Result<Vec<Designed>, String> {
 
 /// The key the unit `namespace` calls under, read from the data root's `env/identity/<namespace>.token`.
 pub fn identity_key(data_root: &Path, namespace: &str) -> Result<String, String> {
-  let path = data_root.join("env/identity").join(format!("{namespace}.token"));
-  let key = std::fs::read_to_string(&path)
+  key_file(&data_root.join("env/identity").join(format!("{namespace}.token")))
+}
+
+/// A unit's key as the file at `path` holds it, for a unit whose settings name the file.
+pub fn key_file(path: &Path) -> Result<String, String> {
+  let key = std::fs::read_to_string(path)
     .map_err(|why| format!("the key {} is not read: {why}", path.display()))?;
   let key = key.trim();
 

@@ -8,7 +8,9 @@ use std::time::Duration;
 mod designed;
 mod unit;
 
-pub use designed::{CALLER_KEY, Designed, Refused, Verdict, identity_key, opens_to_anyone, read_designed};
+pub use designed::{
+  CALLER_KEY, Designed, Refused, Verdict, identity_key, key_file, opens_to_anyone, read_designed,
+};
 pub use unit::{Retried, data_root};
 
 use reqwest::StatusCode;

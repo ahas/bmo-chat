@@ -227,3 +227,22 @@ async fn a_call_answered_otherwise_is_not_made_again() {
 
   assert_eq!(heard.lock().unwrap().len(), 1, "with no second link a refusal stands");
 }
+
+#[tokio::test]
+async fn a_call_refused_both_ways_answers_the_second_refusal_and_names_no_token() {
+  let router = Router::new().fallback(|| async { (StatusCode::FORBIDDEN, Json(json!({}))) });
+  let listener = TcpListener::bind("127.0.0.1:0").await.expect("a loopback port");
+  let base = format!("http://{}", listener.local_addr().expect("a bound address"));
+
+  tokio::spawn(async move { axum::serve(listener, router).await.expect("the stand-in serves") });
+
+  let provider = Arc::new(Hearing);
+  let links = ReceiverLinks::new(
+    link(&base, "unit-key", &provider),
+    Some(link(&base, "receiver-token", &provider)),
+    || {},
+  );
+  let refused = links.room(1, of(json!({ "via": "stand-in" }))).await.expect_err("refused").to_string();
+
+  assert!(!refused.contains("unit-key") && !refused.contains("receiver-token"), "{refused}");
+}
