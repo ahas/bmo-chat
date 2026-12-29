@@ -245,6 +245,17 @@ async fn a_caller_is_checked_by_its_key_alone_or_acting_for_a_person() {
 }
 
 #[tokio::test]
+async fn a_call_that_did_not_reach_the_service_says_its_cause() {
+  let address = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+  let cause = std::net::TcpStream::connect(address).unwrap_err().to_string();
+  let chain = Chain::new(&format!("http://{address}"), "token", "unit-a", Duration::from_secs(5));
+
+  let why = chain.check_caller("sk-bmo-known", "viewer", "unit-a/thing:1", None).await.unwrap_err();
+
+  assert!(why.contains(&cause), "{why}");
+}
+
+#[tokio::test]
 async fn relations_are_declared_under_the_unit_s_key_and_asked_again_while_the_service_fails() {
   let (chain, heard) = account_service(vec![StatusCode::BAD_GATEWAY, StatusCode::OK]).await;
   let lines = read_designed(

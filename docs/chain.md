@@ -21,6 +21,8 @@ and reads what it answers, the same way in every unit.
   and whether a lock above withholds it; a value carries the unit's name as `Declared-By`. Each answers the
   service's status and body whole, a refusal among them, never an error of its own. `read` reads any other path of
   the service, in a caller's name where one is named.
+- **The error of a call that did not reach the service,** or whose answer does not read, says every cause beneath
+  it, as a refused connection or a timeout.
 - **What an answer holds** is read with `flag`, a resolved flag's value or the fallback the unit names, `units_of`,
   the units on the subject's path, farthest first, and `path_of`, every link of the subject's chain, top first.
 

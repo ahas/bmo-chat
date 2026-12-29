@@ -180,7 +180,7 @@ impl Chain {
       .json()
       .await
       .map(Resolution::Resolved)
-      .map_err(|why| format!("the account service's answer does not read: {why}"))
+      .map_err(|why| format!("the account service's answer does not read: {}", with_causes(&why)))
   }
 
   /// A link's entry of a kind, read in the caller's name: the chain answers it to whoever writes the link and to a
@@ -268,7 +268,21 @@ impl Chain {
 }
 
 fn unreached(why: reqwest::Error) -> String {
-  format!("the account service was not reached: {why}")
+  format!("the account service was not reached: {}", with_causes(&why))
+}
+
+// reqwest's own words name the request alone; what stopped it stands in the sources beneath.
+fn with_causes(error: &reqwest::Error) -> String {
+  let mut words = error.to_string();
+  let mut cause = std::error::Error::source(error);
+
+  while let Some(error) = cause {
+    words.push_str(": ");
+    words.push_str(&error.to_string());
+    cause = error.source();
+  }
+
+  words
 }
 
 /// A resolved flag's value, `fallback` where the answer says none: the unit names what stands where the chain says

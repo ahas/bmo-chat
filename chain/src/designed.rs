@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{Chain, unreached};
+use crate::{Chain, unreached, with_causes};
 
 /// The header a call names the key of the unit making it in.
 pub const CALLER_KEY: &str = "Caller-Key";
@@ -182,7 +182,7 @@ impl Chain {
     answer
       .json()
       .await
-      .map_err(|why| (None, format!("the account service's answer does not read: {why}")))
+      .map_err(|why| (None, format!("the account service's answer does not read: {}", with_causes(&why))))
   }
 
   /// `PUT /relations/designed` under the unit's `key`: the whole list the unit's design holds, replacing what it
