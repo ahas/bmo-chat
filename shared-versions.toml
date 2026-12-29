@@ -10,12 +10,12 @@
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 hyper = { version = "1.12.0", features = ["client", "http1", "http2", "server"] }
 hyper-util = { version = "0.1.21", features = ["client", "client-legacy", "client-proxy", "client-proxy-system", "http1", "http2", "server", "service", "tokio"] }
-reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
+reqwest = { version = "0.13.5", features = ["form", "json", "query", "stream"] }
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
 
-# The version a unit's Cargo.lock resolves each registry crate to that the listed crates build on for
-# x86_64-unknown-linux-gnu, the listed crates included, from one resolution of the lines above: one
-# version for each semver line, a list where more than one line is built on.
+# The version every unit's Cargo.lock holds each registry crate at, every crate any unit builds included: one
+# version for each semver line, a list where the units hold more than one line. A crate or a line it does not
+# name is astray. It moves by `bmo-testbed shared-versions move` alone, with every unit that holds it.
 [snapshot]
 atomic-waker = "1.1.2"
 aws-lc-rs = "1.18.2"

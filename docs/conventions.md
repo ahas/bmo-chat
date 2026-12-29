@@ -482,10 +482,11 @@ each package a consumer may vendor, and every unit that builds with Cargo or ven
 - **What the file holds.** Its `[dependencies]` table holds the line a unit writes for each listed crate: the
   version requirement, which is the snapshot's version of the crate, and the features, sorted. The features
   are the union of what the units need, the ones only a test build uses included, since Cargo unifies a
-  dev-dependency's features into the build it tests. Its `[snapshot]` table holds the version that every
-  registry crate the listed crates build on for x86_64-unknown-linux-gnu resolves to, the listed crates
-  included: one version for each semver line, and a list where the closure holds a crate on more than one
-  line. Its `[packages.<name>]` tables each pin the pack of a package a consumer moves onto, a release's or a nightly's, vendored as a
+  dev-dependency's features into the build it tests. Its `[snapshot]` table holds the version of every
+  registry crate any unit's lock holds, the listed crates and the ones far below them included: one version
+  for each semver line, and a list where the units hold a crate on more than one line. A lock's own words
+  for a version, build metadata included, are what the table writes. Its `[packages.<name>]` tables each pin
+  the pack of a package a consumer moves onto, a release's or a nightly's, vendored as a
   packed file: `version`, the release's version; `file`, the packed file's name as the package's release verb
   wrote it; and `sha256`, that file's sha256 in lowercase hexadecimal, as the package's own ledger holds it.
   Its `[[compatible.<name>]]` lists name, for a pinned package, each earlier release the pinned release stays
@@ -505,10 +506,10 @@ each package a consumer may vendor, and every unit that builds with Cargo or ven
   vendors it; one that needs nothing of it stays on the compatible release it vendors, since its console still
   attaches it. A pin whose release raises the bound lists no release below that bound, so every consumer
   still standing there moves with it.
-- **A unit's lock holds the snapshot.** Every registry crate of the unit's `Cargo.lock` whose name the
-  snapshot lists, on a semver line the snapshot names, stands at the snapshot's version. A version on a line
-  the snapshot does not name is another crate, and the unit's own. A unit moves its lock with
-  `cargo update --precise`, through the testbed's Cargo verb.
+- **A unit's lock holds the snapshot.** Every registry crate of the unit's `Cargo.lock` stands at the
+  snapshot's version of its semver line. A crate or a line the snapshot does not name is astray as another
+  version is, unless the unit's exception names it: a new crate is put into the table by the same change that
+  adds it. A unit brings its own lock to the table with `bmo-testbed shared-versions take`.
 - **A unit that genuinely needs another version or feature declares the exception in its own
   `testbed.toml`, with the reason:** the line it writes for the crate instead, or the versions its lock holds
   instead, under `[check.shared_versions.exceptions]` (bmo-testbed's `docs/declaration.md`). The variation
@@ -516,8 +517,10 @@ each package a consumer may vendor, and every unit that builds with Cargo or ven
   unit differs, so adding a unit changes no file outside it.
 - **An exception a second unit needs as well goes into the shared line.** The union is this repository's
   decision, made by a change to the file, and the exception then leaves both units.
-- **The file changes here alone,** every line and the snapshot together, the snapshot taken from one
-  resolution of the lines; the units then copy the lines and move their locks. A package's pin moves to a
+- **The file changes here alone, and its versions move by `bmo-testbed shared-versions move` alone,** which
+  takes the lines, the snapshot and the locks and manifests of every unit holding them to one new table in one
+  change (bmo-testbed's `docs/boundary.md`). No version is moved in one unit, or in the file without the
+  units, by hand. A line's features are changed in the file by hand. A package's pin moves to a
   release its own repository has published, and its compatible list to the releases of that release's range
   below it, less a release no consumer may vendor, each with the sha256 the package's ledger holds.
 - **The testbed holds the rule** by its `shared-versions` quick check, which a unit enables in its
