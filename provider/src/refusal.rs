@@ -96,7 +96,7 @@ impl fmt::Display for ChatRefusal {
         write!(f, "{label} cannot {}.", capability.words())
       }
       Self::NoPictureSent { label, missed } => {
-        write!(f, "{label}: no picture was sent.")?;
+        write!(f, "{label}: nothing was sent.")?;
         for picture in missed {
           write!(f, "\n{}: {}", picture.address, picture.reason)?;
         }

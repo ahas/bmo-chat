@@ -33,7 +33,7 @@ fn no_picture_sent() {
     ],
   };
   assert_eq!(refusal.code(), ErrorCode::NoPictureSent);
-  let sentence = "Platform: no picture was sent.\n\
+  let sentence = "Platform: nothing was sent.\n\
     nowhere: It is neither a web address nor a file path on this machine.\n\
     https://example.com/a.png: The platform turned it down.";
   assert_eq!(refusal.to_string(), sentence);

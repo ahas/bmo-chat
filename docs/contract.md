@@ -747,7 +747,7 @@ carry:
 |---|---|
 | `text` | `text`; optional `silent` (a notice that must not buzz a phone), `fold` (fold where the dialect can), `mentions` (people the text names, each `{ offset, length, person }`: a span of the text in UTF-16 code units and the person's number; a provider whose platform has real mentions makes each span one, and a provider with none sends the words as they stand) |
 | `photo` | `imageUrl`; optional `caption` |
-| `album` | `items`, each either `{ address }` (a web address or a file path the provider can read) or an inline file item `{ name, mime, bytes }`, which carries no id; optional `caption` |
+| `album` | `items`, each either `{ address }` (a web address or a file path the provider can read) or an inline file item `{ name, mime, bytes }`, which carries no id; optional `caption`. An inline file item whose `mime` is `application/octet-stream` goes as the file itself, whatever its name says |
 | `document` | `bytes`, `fileName` |
 | `audio` | `audio`, `fileName` |
 | `voice` | `audio`, `said` (what the line said); optional `caption`, `transcript` (what was actually read out) |
@@ -810,7 +810,7 @@ matches on the code and shows the sentence.
 | Code | Status | Fields | Sentence |
 |---|---|---|---|
 | `unsupported-capability` | 422 | `label`, `capability` | "{label} cannot {what}." where {what} is the capability's words below |
-| `no-picture-sent` | 422 | `label`, `missed` | "{label}: no picture was sent." followed by one line per missed picture, "{address}: {reason}" |
+| `no-picture-sent` | 422 | `label`, `missed` | "{label}: nothing was sent." followed by one line per missed picture, "{address}: {reason}" |
 | `speaker-not-allowed` | 403 | `label`, `speaker` | "{label} cannot send in the name of {speaker}." |
 | `speaker-unnumbered` | 422 | `label`, `speaker` | "{label} has no number for {speaker}, so it cannot send in that name." |
 | `not-ready` | 503 | `label` | "{label} is not ready yet." |

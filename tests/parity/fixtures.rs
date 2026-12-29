@@ -1103,7 +1103,7 @@ macro_rules! fixtures {
           WireError::new(ErrorCode::NotReady, "The receiving side is still starting."),
           WireError::new(ErrorCode::Unavailable, "The platform no longer keeps that file."),
           WireError::new(ErrorCode::UnsupportedCapability, "Stand-in cannot send a sticker."),
-          WireError::new(ErrorCode::NoPictureSent, "Stand-in: no picture was sent."),
+          WireError::new(ErrorCode::NoPictureSent, "Stand-in: nothing was sent."),
           WireError::new(ErrorCode::SpeakerNotAllowed, "Stand-in cannot send in the name of helper."),
           WireError::new(
             ErrorCode::SpeakerUnnumbered,
