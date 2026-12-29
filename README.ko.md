@@ -26,7 +26,7 @@
 - `docs/openapi/provider.json`, `docs/openapi/receiver.json`: 같은 라우트를 양쪽 각각에 대해 OpenAPI 3.1 문서로
   옮긴 것으로, bmo-chat-plugin이 생성하며 다른 언어로 작성하는 서비스를 위한 것입니다. 프로바이더 문서는 하네스
   도구를 `x-tools` 아래에 담고 있습니다.
-- `docs/presence.md`: 접속 상태와 입력 중 표시, 즉 지금 방에서 누가 글을 쓰고 있는지와 지금 누구에게 닿을 수
+- `docs/presence.md`: 접속 상태와 입력 중 표시, 즉 지금 대화방에서 누가 글을 쓰고 있는지와 지금 누구에게 닿을 수
   있는지, 그리고 수신 측과 콘솔이 이를 어떻게 다루는지.
 - `docs/console-face.md`: 콘솔 화면이 서비스에서 무엇을 받고, 무엇을 채우며, 무엇을 응답하는지.
 - `docs/secret-shapes.md`: 비밀 형태 목록, 읽는 순서, 그리고 읽기 기능이 무엇을 받고 무엇을 응답하는지.
