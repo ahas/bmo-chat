@@ -172,9 +172,9 @@ zmij = "1.0.23"
 # The release of each package a consumer moves onto: the version, the packed file the package's release verb
 # wrote for it, and that file's sha256 as the package's own ledger holds it.
 [packages.bmo-ui]
-version = "1.1.0-0.nightly.20261229"
-file = "bmo-ui-1.1.0-0.nightly.20261229.tgz"
-sha256 = "b81ff57e1263f0301bb275d91c29c3591918269f843921bb188e01f2cdc9587c"
+version = "1.1.0-0.nightly.20261229.3"
+file = "bmo-ui-1.1.0-0.nightly.20261229.3.tgz"
+sha256 = "0ecc7e970e337fcfb0866a1f2409349a8642de290d54d2398771a4fd4c05fc69"
 
 # The earlier releases each pinned release stays compatible with, from the bound its ledger line names up,
 # which a consumer that needs nothing of the pinned release may still vendor, each as the pin is written. A
@@ -186,7 +186,8 @@ sha256 = "b81ff57e1263f0301bb275d91c29c3591918269f843921bb188e01f2cdc9587c"
 # 0.1.0-rev.63 and 0.1.0-rev.64, which carry a stale catalogue of the video player's props, the first also leaving
 # its full screen's back layer at the address a host moved away from, and 0.1.0-rev.69 and 0.1.0-rev.70, which
 # carry a stale catalogue of the side tree's props, and 1.1.0-0.nightly.20261201.3 to 1.1.0-0.nightly.20261201.5,
-# whose sortable list's long press refuses a held finger in a scrolled dialog or whose handle shows no press.
+# whose sortable list's long press refuses a held finger in a scrolled dialog or whose handle shows no press,
+# and 1.1.0-0.nightly.20261229.2, whose catalogue leaves out the page tooltip's stacking token.
 [[compatible.bmo-ui]]
 version = "0.1.0-rev.23"
 file = "bmo-ui-0.1.0-rev.23.tgz"
@@ -561,3 +562,8 @@ sha256 = "4454cbe3c33fe6723905d2f97812e4a9f312e91b1a6b9ec0c7d88178c06a822f"
 version = "1.1.0-0.nightly.20261228.2"
 file = "bmo-ui-1.1.0-0.nightly.20261228.2.tgz"
 sha256 = "85314193ef7e38dfe75065a4af79129aab2ed961d834aaf91d4ef6c8e8f567fb"
+
+[[compatible.bmo-ui]]
+version = "1.1.0-0.nightly.20261229"
+file = "bmo-ui-1.1.0-0.nightly.20261229.tgz"
+sha256 = "b81ff57e1263f0301bb275d91c29c3591918269f843921bb188e01f2cdc9587c"
