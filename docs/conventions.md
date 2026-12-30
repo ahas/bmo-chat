@@ -457,9 +457,10 @@ pays for. Every unit that builds with Cargo meets the rules below in its workspa
   port and never serves another's request.
 - **An address that must refuse keeps its port.** A port a test frees is handed to the next listener the
   kernel is asked for, one on every address among them. So an address a test is to find refusing connections
-  is held by a socket that is bound, never listened on and not closed until the test process ends; a test that
-  later opens it binds with SO_REUSEADDR. A service takes `HeldPort` of `bmo-app-testing` for it; a base
-  library, which stands on no `bmo-*` crate, binds the socket in its own test.
+  is held by a socket that is bound, never listened on and not closed until the test process ends; where a test
+  later opens the address, the holding socket and the opening one both set SO_REUSEADDR. A service takes
+  `HeldPort` of `bmo-app-testing` for it; a base library, which stands on no `bmo-*` crate, binds the socket in
+  its own test.
 - **A test that must have its process to itself,** one that has to be the first to do something in its
   process, stands in a target of its own, `tests/<name>/main.rs`, named by a `[[test]]` table of its own,
   with the reason in its first lines. It reaches a module of the main target by a `#[path]` attribute.
