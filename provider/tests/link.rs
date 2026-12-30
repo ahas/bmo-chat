@@ -25,7 +25,7 @@ use bmo_chat::{
   ReadChange, RoomFacts, RoomQuery, TypingMark, WireError,
 };
 use serde_json::{Value, json};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpSocket};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
@@ -162,10 +162,16 @@ impl Listening {
   }
 }
 
-/// An address nothing listens at, on a loopback address of the test's own: its port is freed, and since
-/// nothing else ever listens on this address, a connection to it is refused for as long as the test wants.
-async fn closed_address() -> SocketAddr {
-  own_listener().await.local_addr().expect("a bound listener has an address")
+/// An address nothing listens at, on a loopback address of the test's own, whose port stays held until the test
+/// process ends: connections are refused until the test opens a listener there.
+fn closed_address() -> SocketAddr {
+  let socket = TcpSocket::new_v4().expect("a socket");
+  socket.set_reuseaddr(true).expect("a socket takes SO_REUSEADDR");
+  socket.bind(SocketAddr::from((own_loopback(), 0))).expect("the loopback takes a socket");
+  let address = socket.local_addr().expect("a bound socket has an address");
+  // Never closed, so nobody else is given the port.
+  std::mem::forget(socket);
+  address
 }
 
 /// A waiter that returns at once and keeps every interval it was asked to wait.
@@ -309,7 +315,7 @@ async fn an_unknown_route_answer_is_kept_as_it_came() {
 
 #[tokio::test]
 async fn a_refused_connection_is_offered_again_until_the_window_is_spent() {
-  let address = closed_address().await;
+  let address = closed_address();
   for (window, every, waits) in [(6, 2, vec![2, 2, 2]), (5, 2, vec![2, 2]), (6, 0, vec![])] {
     let waiter = Arc::new(Recording::default());
     let link = ChatReceiverLink::new(format!("http://{address}"), TOKEN).with_patience(patience(
@@ -353,7 +359,7 @@ impl ChatWait for Restarting {
 
 #[tokio::test]
 async fn a_receiving_side_that_comes_back_within_the_window_is_handed_the_request_once() {
-  let address = closed_address().await;
+  let address = closed_address();
   let restarting = Arc::new(Restarting {
     address,
     handed: Handed::default(),

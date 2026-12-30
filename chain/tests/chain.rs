@@ -1,6 +1,7 @@
 //! The client against a stand-in chain: a kind declared under the unit's name, a resolution read in its three
 //! answers, and a write carrying the caller's key and the declaring unit.
 
+use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -13,6 +14,7 @@ use bmo_chain::{
   read_designed, units_of,
 };
 use serde_json::{Value, json};
+use tokio::net::TcpSocket;
 
 // What the stand-in heard: each call's path, its Owner-Key and Declared-By headers, and its body.
 type Heard = Arc<Mutex<Vec<(String, Option<String>, Option<String>, Value)>>>;
@@ -244,9 +246,18 @@ async fn a_caller_is_checked_by_its_key_alone_or_acting_for_a_person() {
   assert_eq!(heard[1].2["for"], "user:5", "the person the call acts for is sent as `for`");
 }
 
+/// An address that refuses connections until the test process ends: bound, never listened on, never closed.
+fn closed_address() -> SocketAddr {
+  let socket = TcpSocket::new_v4().unwrap();
+  socket.bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
+  let address = socket.local_addr().unwrap();
+  std::mem::forget(socket);
+  address
+}
+
 #[tokio::test]
 async fn a_call_that_did_not_reach_the_service_says_its_cause() {
-  let address = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+  let address = closed_address();
   let cause = std::net::TcpStream::connect(address).unwrap_err().to_string();
   let chain = Chain::new(&format!("http://{address}"), "token", "unit-a", Duration::from_secs(5));
 

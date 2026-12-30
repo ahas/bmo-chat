@@ -4,6 +4,7 @@
 //! down before each test ends.
 
 use std::collections::BTreeSet;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -14,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Json, Response};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpSocket};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
@@ -363,12 +364,18 @@ async fn the_token_is_taken_from_the_flag_before_the_environment() {
   assert_eq!(text_of(&refused)["code"], "unauthorized");
 }
 
+/// An address that refuses connections until the test process ends: bound, never listened on, never closed.
+fn closed_address() -> SocketAddr {
+  let socket = TcpSocket::new_v4().unwrap();
+  socket.bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
+  let address = socket.local_addr().unwrap();
+  std::mem::forget(socket);
+  address
+}
+
 #[tokio::test]
 async fn a_provider_nothing_listens_at_is_a_tool_error_saying_so() {
-  let address = {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    listener.local_addr().unwrap()
-  };
+  let address = closed_address();
   let mut server =
     Server::initialized(&["mcp", "--provider", &format!("http://{address}")], Some(TOKEN)).await;
   let failed = server.call("chat_health", json!({})).await;
