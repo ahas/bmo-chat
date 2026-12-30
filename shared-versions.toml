@@ -172,9 +172,9 @@ zmij = "1.0.23"
 # The release of each package a consumer moves onto: the version, the packed file the package's release verb
 # wrote for it, and that file's sha256 as the package's own ledger holds it.
 [packages.bmo-ui]
-version = "1.1.0-0.nightly.20261230.2"
-file = "bmo-ui-1.1.0-0.nightly.20261230.2.tgz"
-sha256 = "cbe44c3a98aedb3af243c81c7a9b53d7960cab4af96ade21cef18f259f50d7f9"
+version = "1.1.0-0.nightly.20261230.3"
+file = "bmo-ui-1.1.0-0.nightly.20261230.3.tgz"
+sha256 = "d9628962c822e3a4d5dc3f71dd589a35dda500a7601303062e31b94003ffb5e7"
 
 # The earlier releases each pinned release stays compatible with, from the bound its ledger line names up,
 # which a consumer that needs nothing of the pinned release may still vendor, each as the pin is written. A
@@ -187,7 +187,9 @@ sha256 = "cbe44c3a98aedb3af243c81c7a9b53d7960cab4af96ade21cef18f259f50d7f9"
 # its full screen's back layer at the address a host moved away from, and 0.1.0-rev.69 and 0.1.0-rev.70, which
 # carry a stale catalogue of the side tree's props, and 1.1.0-0.nightly.20261201.3 to 1.1.0-0.nightly.20261201.5,
 # whose sortable list's long press refuses a held finger in a scrolled dialog or whose handle shows no press,
-# and 1.1.0-0.nightly.20261229.2, whose catalogue leaves out the page tooltip's stacking token.
+# 1.1.0-0.nightly.20261229.2, whose catalogue leaves out the page tooltip's stacking token, and
+# 1.1.0-0.nightly.20261230.2, whose panel beside the page undoes a move made above its entry when a menu goes
+# in the same press.
 [[compatible.bmo-ui]]
 version = "0.1.0-rev.23"
 file = "bmo-ui-0.1.0-rev.23.tgz"
