@@ -450,13 +450,16 @@ pays for. Every unit that builds with Cargo meets the rules below in its workspa
   linking the crate and all its dependencies again, so the crate's manifest sets `autotests = false` in
   `[package]` and names its one target with a `[[test]]` table: `name = "main"`, `path = "tests/main.rs"`.
 - **A test's loopback address is its own.** Every test of a crate's one test binary runs in the process at
-  once, and a port a test frees is handed to the next listener the kernel is asked for, so a client aimed at
-  an address that was closed can find another test's server listening there. Every listener a test starts,
-  and every address it is to find refusing connections, therefore stands on a loopback address of its own,
-  taken from the whole of `127.0.0.0/8`, which the machine's loopback interface answers, walked from a point
-  of the test process's own so that two of its binaries never walk the same addresses. A listener answers
-  only on the address it is bound to, so one test never takes another's port and never serves another's
-  request.
+  once. Every listener a test starts, and every address it is to find refusing connections, therefore stands
+  on a loopback address of its own, taken from the whole of `127.0.0.0/8`, which the machine's loopback
+  interface answers, walked from a point of the test process's own so that two of its binaries never walk the
+  same addresses. A listener answers only on the address it is bound to, so one test never takes another's
+  port and never serves another's request.
+- **An address that must refuse keeps its port.** A port a test frees is handed to the next listener the
+  kernel is asked for, one on every address among them. So an address a test is to find refusing connections
+  is held by a socket that is bound, never listened on and not closed until the test process ends; a test that
+  later opens it binds with SO_REUSEADDR. A service takes `HeldPort` of `bmo-app-testing` for it; a base
+  library, which stands on no `bmo-*` crate, binds the socket in its own test.
 - **A test that must have its process to itself,** one that has to be the first to do something in its
   process, stands in a target of its own, `tests/<name>/main.rs`, named by a `[[test]]` table of its own,
   with the reason in its first lines. It reaches a module of the main target by a `#[path]` attribute.
