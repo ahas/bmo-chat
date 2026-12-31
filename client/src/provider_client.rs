@@ -4,6 +4,7 @@
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use reqwest::header::CONTENT_TYPE;
@@ -100,20 +101,20 @@ pub struct ChatProviderClient {
   token: String,
   patience: ChatPatience,
   spool: PathBuf,
-  client: Client,
+  // Built at the first call where no road was handed, since building one reads the machine's certificates.
+  client: Arc<OnceLock<Client>>,
 }
 
 impl ChatProviderClient {
   /// A client for the provider at `base`, with the default patience and the system's temporary directory for
   /// its spool. It reads no environment of its own, so no proxy is taken from it.
   pub fn new(base: impl Into<String>, token: impl Into<String>) -> Self {
-    let client = Self::own_builder().build().expect("a client with no TLS and no proxy always builds");
     Self {
       base: base.into().trim_end_matches('/').to_owned(),
       token: token.into(),
       patience: ChatPatience::default(),
       spool: std::env::temp_dir(),
-      client,
+      client: Arc::default(),
     }
   }
 
@@ -129,10 +130,17 @@ impl ChatProviderClient {
   /// handed, the address carries them, and no route, header or body changes with the road.
   #[must_use]
   pub fn with_road(mut self, road: impl FnOnce(ClientBuilder, &str) -> ClientBuilder) -> Self {
-    self.client = road(Self::own_builder(), &self.base)
-      .build()
-      .expect("a client with no TLS and no proxy always builds");
+    let client = Self::built(road(Self::own_builder(), &self.base));
+    self.client = Arc::new(OnceLock::from(client));
     self
+  }
+
+  fn built(builder: ClientBuilder) -> Client {
+    builder.build().expect("a client with no TLS and no proxy always builds")
+  }
+
+  fn client(&self) -> &Client {
+    self.client.get_or_init(|| Self::built(Self::own_builder()))
   }
 
   pub fn with_patience(mut self, patience: ChatPatience) -> Self {
@@ -168,7 +176,7 @@ impl ChatProviderClient {
   /// accounts list and applies it at once. The word carries no body; the provider answers 201 where it took it.
   pub async fn accounts_changed(&self) -> Result<(), ClientFailure> {
     let url = self.url("accounts-changed");
-    let answer = self.exchange_with(&url, self.client.post(&url), None).await?;
+    let answer = self.exchange_with(&url, self.client().post(&url), None).await?;
     let _ = answer.bytes().await;
     Ok(())
   }
@@ -274,7 +282,7 @@ impl ChatProviderClient {
       ChatAvatarKind::Room => self.url(&format!("rooms/{id}/avatar")),
       ChatAvatarKind::Person => self.url(&format!("people/{id}/avatar")),
     };
-    match self.exchange(&url, self.client.get(&url)).await {
+    match self.exchange(&url, self.client().get(&url)).await {
       Ok(answer) => {
         let mime = content_type(&answer).unwrap_or("application/octet-stream").to_owned();
         let bytes = answer.bytes().await.map_err(|error| transport(&url, &error))?;
@@ -290,7 +298,7 @@ impl ChatProviderClient {
 
   async fn get<T: DeserializeOwned>(&self, route: &str) -> Result<T, ClientFailure> {
     let url = self.url(route);
-    self.call(&url, self.client.get(&url)).await
+    self.call(&url, self.client().get(&url)).await
   }
 
   async fn get_with<T: DeserializeOwned>(
@@ -299,7 +307,7 @@ impl ChatProviderClient {
     query: &impl Serialize,
   ) -> Result<T, ClientFailure> {
     let url = self.url(route);
-    self.call(&url, self.client.get(&url).query(query)).await
+    self.call(&url, self.client().get(&url).query(query)).await
   }
 
   async fn post<T: DeserializeOwned>(
@@ -312,7 +320,7 @@ impl ChatProviderClient {
       url: url.clone(),
       why: error.to_string(),
     })?;
-    let answer = self.exchange_with(&url, self.client.post(&url), Some(&body)).await?;
+    let answer = self.exchange_with(&url, self.client().post(&url), Some(&body)).await?;
     self.decoded(&url, answer).await
   }
 

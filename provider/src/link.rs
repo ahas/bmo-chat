@@ -3,7 +3,7 @@
 
 use std::fmt;
 use std::io;
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -94,7 +94,8 @@ pub struct ChatReceiverLink {
   base: String,
   token: String,
   patience: ChatPatience,
-  client: Client,
+  // Built at the first call where no road was handed, since building one reads the machine's certificates.
+  client: Arc<OnceLock<Client>>,
   declarer: Declarer,
 }
 
@@ -123,12 +124,11 @@ impl ChatReceiverLink {
   /// A link to the receiving side at `base`, with the default patience. It reads no environment of its own,
   /// so no proxy is taken from it.
   pub fn new(base: impl Into<String>, token: impl Into<String>) -> Self {
-    let client = Self::own_builder().build().expect("a client with no TLS and no proxy always builds");
     Self {
       base: base.into().trim_end_matches('/').to_owned(),
       token: token.into(),
       patience: ChatPatience::default(),
-      client,
+      client: Arc::default(),
       declarer: Declarer::default(),
     }
   }
@@ -146,10 +146,17 @@ impl ChatReceiverLink {
   /// road.
   #[must_use]
   pub fn with_road(mut self, road: impl FnOnce(ClientBuilder, &str) -> ClientBuilder) -> Self {
-    self.client = road(Self::own_builder(), &self.base)
-      .build()
-      .expect("a client with no TLS and no proxy always builds");
+    let client = Self::built(road(Self::own_builder(), &self.base));
+    self.client = Arc::new(OnceLock::from(client));
     self
+  }
+
+  fn built(builder: ClientBuilder) -> Client {
+    builder.build().expect("a client with no TLS and no proxy always builds")
+  }
+
+  fn client(&self) -> &Client {
+    self.client.get_or_init(|| Self::built(Self::own_builder()))
   }
 
   pub fn with_patience(mut self, patience: ChatPatience) -> Self {
@@ -191,7 +198,7 @@ impl ChatReceiverLink {
     } = &self.patience;
     let mut waited = Duration::ZERO;
     loop {
-      let mut request = self.client.request(method.clone(), &url).bearer_auth(&self.token);
+      let mut request = self.client().request(method.clone(), &url).bearer_auth(&self.token);
       if let Some(query) = &call.query {
         request = request.query(query);
       }

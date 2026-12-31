@@ -168,7 +168,7 @@ impl Chain {
     }
 
     let answer = self
-      .presenting(self.client.post(format!("{}/callers/check", self.address)))
+      .presenting(self.client().post(format!("{}/callers/check", self.address)))
       .json(&body)
       .send()
       .await
@@ -195,7 +195,7 @@ impl Chain {
       })
       .collect();
     let answer = self
-      .client
+      .client()
       .put(format!("{}/relations/designed", self.address))
       .bearer_auth(&self.token)
       .header(CALLER_KEY, key)

@@ -3,6 +3,7 @@
 //! what an undeclared kind or an unreachable service means, and the value that stands where the chain says
 //! nothing are the unit's own, so it takes no fallback of its own and keeps nothing between calls.
 
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 mod designed;
@@ -67,7 +68,8 @@ pub struct Chain {
   key: Option<String>,
   declared_by: String,
   wait: Duration,
-  client: reqwest::Client,
+  // Built at the first call where no road was handed, since building one reads the machine's certificates.
+  client: Arc<OnceLock<reqwest::Client>>,
 }
 
 impl Chain {
@@ -79,7 +81,7 @@ impl Chain {
       key: None,
       declared_by: declared_by.to_owned(),
       wait,
-      client: Self::own_builder(wait).build().unwrap_or_default(),
+      client: Arc::default(),
     }
   }
 
@@ -116,8 +118,13 @@ impl Chain {
     mut self,
     road: impl FnOnce(reqwest::ClientBuilder, &str) -> reqwest::ClientBuilder,
   ) -> Self {
-    self.client = road(Self::own_builder(self.wait), &self.address).build().unwrap_or_default();
+    let client = road(Self::own_builder(self.wait), &self.address).build().unwrap_or_default();
+    self.client = Arc::new(OnceLock::from(client));
     self
+  }
+
+  fn client(&self) -> &reqwest::Client {
+    self.client.get_or_init(|| Self::own_builder(self.wait).build().unwrap_or_default())
   }
 
   /// Whether an account service is named at all; a unit that names none asks nothing.
@@ -135,7 +142,7 @@ impl Chain {
       body["declaredBy"] = json!(self.declared_by);
 
       let answer = self
-        .presenting(self.client.put(format!("{}/chain/kinds/{key}", self.address)))
+        .presenting(self.client().put(format!("{}/chain/kinds/{key}", self.address)))
         .json(&body)
         .send()
         .await
@@ -155,7 +162,7 @@ impl Chain {
   /// One kind resolved for a subject, `GET /chain/kinds/{key}/resolve`.
   pub async fn resolve(&self, key: &str, subject: Subject) -> Result<Resolution, String> {
     let answer = self
-      .presenting(self.client.get(format!("{}/chain/kinds/{key}/resolve", self.address)))
+      .presenting(self.client().get(format!("{}/chain/kinds/{key}/resolve", self.address)))
       .query(&[subject.query()])
       .send()
       .await
@@ -186,7 +193,7 @@ impl Chain {
   /// A link's entry of a kind, read in the caller's name: the chain answers it to whoever writes the link and to a
   /// person at their own, and refuses anyone else 403.
   pub async fn entry(&self, key: &str, link: &str, caller: i64) -> Result<Answered, String> {
-    let request = self.client.get(format!("{}/chain/kinds/{key}/links/{link}", self.address));
+    let request = self.client().get(format!("{}/chain/kinds/{key}/links/{link}", self.address));
 
     self.in_name_of(request, Some(caller)).await
   }
@@ -201,7 +208,7 @@ impl Chain {
     value: Value,
   ) -> Result<Answered, String> {
     let request = self
-      .client
+      .client()
       .put(format!("{}/chain/kinds/{key}/links/{link}/value", self.address))
       .header("Declared-By", &self.declared_by)
       .json(&json!({ "value": value }));
@@ -218,7 +225,7 @@ impl Chain {
     delegation: &str,
   ) -> Result<Answered, String> {
     let request = self
-      .client
+      .client()
       .put(format!("{}/chain/kinds/{key}/links/{link}/delegation", self.address))
       .json(&json!({ "delegation": delegation }));
 
@@ -234,7 +241,7 @@ impl Chain {
     rules: Value,
   ) -> Result<Answered, String> {
     let request = self
-      .client
+      .client()
       .put(format!("{}/chain/kinds/{key}/links/{link}/rules", self.address))
       .json(&json!({ "rules": rules }));
 
@@ -243,7 +250,7 @@ impl Chain {
 
   /// A read of the service at `path`, in the caller's name where one is named: a unit, its subtree or a group.
   pub async fn read(&self, path: &str, caller: Option<i64>) -> Result<Answered, String> {
-    let request = self.client.get(format!("{}{path}", self.address));
+    let request = self.client().get(format!("{}{path}", self.address));
 
     self.in_name_of(request, caller).await
   }
