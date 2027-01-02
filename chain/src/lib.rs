@@ -64,6 +64,14 @@ impl Answered {
   }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Timing {
+  /// How long one call waits at most.
+  wait: Duration,
+  /// The pause and the whole wait of a caller check asked again until it is answered.
+  patience: (Duration, Duration),
+}
+
 /// The account service's chain as one unit asks it: its address, the service token, and the unit's own name as
 /// the kinds it declares name it.
 #[derive(Clone, Debug)]
@@ -73,8 +81,8 @@ pub struct Chain {
   /// The key of the unit asking, sent beside the token on every ask.
   key: Option<String>,
   declared_by: String,
-  wait: Duration,
-  patience: (Duration, Duration),
+  // Boxed: a unit holds the chain inside its own types, which a larger one would unbalance.
+  timing: Box<Timing>,
   // Built at the first call where no road was handed, since building one reads the machine's certificates.
   client: Arc<OnceLock<reqwest::Client>>,
 }
@@ -87,8 +95,10 @@ impl Chain {
       token: token.to_owned(),
       key: None,
       declared_by: declared_by.to_owned(),
-      wait,
-      patience: PATIENCE,
+      timing: Box::new(Timing {
+        wait,
+        patience: PATIENCE,
+      }),
       client: Arc::default(),
     }
   }
@@ -109,7 +119,7 @@ impl Chain {
   /// The same chain whose `check_caller_when_answered` asks again every `pause` for at most `limit`.
   #[must_use]
   pub fn asking_again(mut self, pause: Duration, limit: Duration) -> Self {
-    self.patience = (pause, limit);
+    self.timing.patience = (pause, limit);
     self
   }
 
@@ -133,13 +143,15 @@ impl Chain {
     mut self,
     road: impl FnOnce(reqwest::ClientBuilder, &str) -> reqwest::ClientBuilder,
   ) -> Self {
-    let client = road(Self::own_builder(self.wait), &self.address).build().unwrap_or_default();
+    let client = road(Self::own_builder(self.timing.wait), &self.address).build().unwrap_or_default();
     self.client = Arc::new(OnceLock::from(client));
     self
   }
 
   fn client(&self) -> &reqwest::Client {
-    self.client.get_or_init(|| Self::own_builder(self.wait).build().unwrap_or_default())
+    self
+      .client
+      .get_or_init(|| Self::own_builder(self.timing.wait).build().unwrap_or_default())
   }
 
   /// Whether an account service is named at all; a unit that names none asks nothing.

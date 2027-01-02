@@ -164,7 +164,7 @@ impl Chain {
     object: &str,
     acting_for: Option<&str>,
   ) -> Result<Verdict, Unchecked> {
-    let (pause, limit) = self.patience;
+    let (pause, limit) = self.timing.patience;
     let mut last = format!("the account service did not answer the caller check within {limit:?}");
     let asking = async {
       loop {
