@@ -246,3 +246,43 @@ async fn a_call_refused_both_ways_answers_the_second_refusal_and_names_no_token(
 
   assert!(!refused.contains("unit-key") && !refused.contains("receiver-token"), "{refused}");
 }
+
+/// A 403 saying what was asked is refused is no refusal of the key, and the line of one that is names the call by
+/// its shape alone, once.
+#[tokio::test]
+async fn only_a_refused_credential_is_made_again_and_its_line_carries_no_key_number_or_query() {
+  for (code, calls) in [("speaker-not-allowed", 2), ("forbidden", 4)] {
+    let heard = Arc::new(AtomicUsize::new(0));
+    let counted = heard.clone();
+    let router = Router::new().fallback(move || {
+      counted.fetch_add(1, Ordering::Relaxed);
+
+      async move { (StatusCode::FORBIDDEN, Json(json!({ "code": code, "error": "no" }))) }
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a loopback port");
+    let base = format!("http://{}", listener.local_addr().expect("a bound address"));
+
+    tokio::spawn(async move { axum::serve(listener, router).await.expect("the stand-in serves") });
+
+    let provider = Arc::new(Hearing);
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    let said = lines.clone();
+    let links = ReceiverLinks::new(
+      link(&base, "unit-key", &provider),
+      Some(link(&base, "receiver-token", &provider)),
+      || {},
+    )
+    .told_by(move |line| said.lock().unwrap().push(line.to_owned()));
+
+    for room in [7001, 7002] {
+      let _ = links.room(room, of(json!({ "via": "stand-in" }))).await;
+    }
+
+    assert_eq!(heard.load(Ordering::Relaxed), calls, "{code}");
+
+    let expected = format!("{base} refused the key with 403 for GET /rooms/*, retried under the old token");
+    let expected = if code == "forbidden" { vec![expected] } else { vec![] };
+
+    assert_eq!(*lines.lock().unwrap(), expected, "{code}");
+  }
+}

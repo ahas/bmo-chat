@@ -7,15 +7,21 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 mod designed;
+mod old_token;
 mod unit;
 
 pub use designed::{
-  CALLER_KEY, Designed, Refused, Verdict, identity_key, key_file, opens_to_anyone, read_designed,
+  CALLER_KEY, Designed, KEY_TAKEN, Refused, Unchecked, Verdict, identity_key, key_file, opens_to_anyone,
+  read_designed,
 };
+pub use old_token::{OldTokenLines, call_shape, refuses_key};
 pub use unit::{Retried, data_root};
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};
+
+// The pause between two asks of a caller check that waits, and how long it waits in all.
+const PATIENCE: (Duration, Duration) = (Duration::from_millis(500), Duration::from_secs(10));
 
 /// Whom a kind is resolved for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +64,14 @@ impl Answered {
   }
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Timing {
+  /// How long one call waits at most.
+  wait: Duration,
+  /// The pause and the whole wait of a caller check asked again until it is answered.
+  patience: (Duration, Duration),
+}
+
 /// The account service's chain as one unit asks it: its address, the service token, and the unit's own name as
 /// the kinds it declares name it.
 #[derive(Clone, Debug)]
@@ -67,7 +81,8 @@ pub struct Chain {
   /// The key of the unit asking, sent beside the token on every ask.
   key: Option<String>,
   declared_by: String,
-  wait: Duration,
+  // Boxed: a unit holds the chain inside its own types, which a larger one would unbalance.
+  timing: Box<Timing>,
   // Built at the first call where no road was handed, since building one reads the machine's certificates.
   client: Arc<OnceLock<reqwest::Client>>,
 }
@@ -80,7 +95,10 @@ impl Chain {
       token: token.to_owned(),
       key: None,
       declared_by: declared_by.to_owned(),
-      wait,
+      timing: Box::new(Timing {
+        wait,
+        patience: PATIENCE,
+      }),
       client: Arc::default(),
     }
   }
@@ -95,6 +113,13 @@ impl Chain {
   #[must_use]
   pub fn keyed(mut self, key: impl Into<Option<String>>) -> Self {
     self.key = key.into().filter(|key| !key.is_empty());
+    self
+  }
+
+  /// The same chain whose `check_caller_when_answered` asks again every `pause` for at most `limit`.
+  #[must_use]
+  pub fn asking_again(mut self, pause: Duration, limit: Duration) -> Self {
+    self.timing.patience = (pause, limit);
     self
   }
 
@@ -118,13 +143,15 @@ impl Chain {
     mut self,
     road: impl FnOnce(reqwest::ClientBuilder, &str) -> reqwest::ClientBuilder,
   ) -> Self {
-    let client = road(Self::own_builder(self.wait), &self.address).build().unwrap_or_default();
+    let client = road(Self::own_builder(self.timing.wait), &self.address).build().unwrap_or_default();
     self.client = Arc::new(OnceLock::from(client));
     self
   }
 
   fn client(&self) -> &reqwest::Client {
-    self.client.get_or_init(|| Self::own_builder(self.wait).build().unwrap_or_default())
+    self
+      .client
+      .get_or_init(|| Self::own_builder(self.timing.wait).build().unwrap_or_default())
   }
 
   /// Whether an account service is named at all; a unit that names none asks nothing.

@@ -133,6 +133,10 @@ impl ChatReceiverLink {
     }
   }
 
+  pub(crate) fn base(&self) -> &str {
+    &self.base
+  }
+
   /// The client's builder as this library holds it: no proxy, and the address carrying the call.
   fn own_builder() -> ClientBuilder {
     Client::builder().no_proxy()
