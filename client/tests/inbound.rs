@@ -8,13 +8,14 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
+use axum::http::header::AUTHORIZATION;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat_client::{
   AccountQuery, AccountsQuery, Admission, AvatarChange, Call, Callers, ChatAccountWay, ChatReceiver,
-  ChatVoice, ErrorCode, GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, MessageFile,
-  MessageOrigin, OwnNode, RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts, RoomQuery,
-  RoomsQuery, WireError, receiver_router,
+  ChatVoice, ErrorCode, GatheredPatch, HandedMessage, HeldMessage, InboundChatContext, Judgement,
+  MessageFile, MessageOrigin, OwnNode, RETRY_AFTER_SECONDS, ReceiverAccount, ReceiverRoom, RoomFacts,
+  RoomQuery, RoomsQuery, WireError, receiver_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -529,6 +530,40 @@ async fn a_unit_calling_under_a_key_is_handed_over_where_its_callers_admit_it_an
     ],
     "the callers are asked of the keys alone"
   );
+}
+
+/// Callers that admit no key, or could not ask about one.
+struct Judging(Judgement);
+
+#[async_trait]
+impl Callers for Judging {
+  async fn admits(&self, _key: &str, _call: &Call<'_>) -> bool {
+    self.0 == Judgement::Admitted
+  }
+
+  async fn judged(&self, _key: &str, _call: &Call<'_>) -> Judgement {
+    self.0
+  }
+}
+
+#[tokio::test]
+async fn an_answer_to_a_key_let_in_says_the_key_was_taken_and_a_key_not_judged_is_answered_503() {
+  for (judged, status, taken) in [
+    (Judgement::Admitted, 404, true),
+    (Judgement::Refused, 403, false),
+    (Judgement::Unanswered, 503, false),
+  ] {
+    let admission = Admission::token(TOKEN).with_callers(Arc::new(Judging(judged)));
+    let router = receiver_router(Arc::new(Desk::default()), admission);
+    let request = Request::get("/nowhere").header(AUTHORIZATION, "Bearer sk-bmo-any").body(Body::empty());
+    let answer = router.oneshot(request.unwrap()).await.unwrap();
+
+    assert_eq!(
+      (answer.status().as_u16(), answer.headers().contains_key("Key-Taken")),
+      (status, taken),
+      "{judged:?}"
+    );
+  }
 }
 
 #[tokio::test]

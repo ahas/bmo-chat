@@ -13,6 +13,9 @@ use crate::{Chain, unreached, with_causes};
 /// The header a call names the key of the unit making it in.
 pub const CALLER_KEY: &str = "Caller-Key";
 
+/// The header `Key-Taken`, which a unit's answer carries once it has taken the caller's key.
+pub const KEY_TAKEN: &str = "key-taken";
+
 /// One relation a unit's design holds, and why.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,6 +62,25 @@ impl Refused {
     matches!(self, Self::Unreached(_) | Self::Answered { status: 500.., .. })
   }
 }
+
+/// Why a caller check that waits for the account service came to no verdict.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unchecked {
+  /// The service was not reached, or kept failing, for as long as the check waits.
+  Unanswered(String),
+  /// The service answered, and not with a verdict.
+  Refused(String),
+}
+
+impl fmt::Display for Unchecked {
+  fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match self {
+      Self::Unanswered(why) | Self::Refused(why) => formatter.write_str(why),
+    }
+  }
+}
+
+impl std::error::Error for Unchecked {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -133,6 +155,33 @@ impl Chain {
     self.asked_caller(key, relation, object, acting_for).await.map_err(|(_, why)| why)
   }
 
+  /// `check_caller`, asked again while the service is not reached or fails 5xx, as one restarting does, for at most
+  /// the chain's patience, each request's own wait counted in it. Any other answer is taken at once.
+  pub async fn check_caller_when_answered(
+    &self,
+    key: &str,
+    relation: &str,
+    object: &str,
+    acting_for: Option<&str>,
+  ) -> Result<Verdict, Unchecked> {
+    let (pause, limit) = self.patience;
+    let mut last = format!("the account service did not answer the caller check within {limit:?}");
+    let asking = async {
+      loop {
+        match self.asked_caller(key, relation, object, acting_for).await {
+          Ok(verdict) => return Ok(verdict),
+          Err((status, why)) if status.is_none_or(|status| status >= 500) => last = why,
+          Err((_, why)) => return Err(Unchecked::Refused(why)),
+        }
+
+        tokio::time::sleep(pause).await;
+      }
+    };
+    let answered = tokio::time::timeout(limit, asking).await;
+
+    answered.unwrap_or(Err(Unchecked::Unanswered(last)))
+  }
+
   /// `check_caller` under the unit's own key and, where the account service refuses the call 401 or 403, once
   /// more without it, `retried` told first. Any other failure is the answer, and a chain holding no key asks once.
   pub async fn check_caller_retried(
@@ -179,10 +228,12 @@ impl Chain {
       return Err((Some(status), format!("the account service answered {status} to the caller check")));
     }
 
-    answer
-      .json()
-      .await
-      .map_err(|why| (None, format!("the account service's answer does not read: {}", with_causes(&why))))
+    answer.json().await.map_err(|why| {
+      (
+        Some(status),
+        format!("the account service's answer does not read: {}", with_causes(&why)),
+      )
+    })
   }
 
   /// `PUT /relations/designed` under the unit's `key`: the whole list the unit's design holds, replacing what it

@@ -30,7 +30,7 @@ mod refusal;
 mod send;
 mod server;
 
-pub use admission::{ACTING_ACCOUNT, Admission, Call, Callers};
+pub use admission::{ACTING_ACCOUNT, Admission, Call, Callers, Judgement};
 pub use avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 pub use bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,

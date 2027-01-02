@@ -63,6 +63,11 @@ and reads what it answers, the same way in every unit.
   `user:<id>` also whether it acts for them and they hold it. **`check_caller_retried`** asks the same under the
   unit's own key and, where the service refuses the call 401 or 403, once more without it, telling the unit that
   it did; any other failure is the error, and nothing is read as allowed.
+- **`check_caller_when_answered`** asks again, for at most ten seconds, while the service is not reached or fails
+  5xx, and tells a check left unanswered from one the service refused.
+- **A unit's answer says its key was taken** with the header `Key-Taken`, and a caller makes a call again under its
+  old token only on a 401 or a 403 without it (`refuses_key`), saying so once for each call shape (`call_shape`,
+  `OldTokenLines`).
 - **`opens_to_anyone`** says whether the unit's own lines give a relation to `public:anyone`, so a route open to
   everyone, as a health route, is opened from the unit's file with the account service asked of nothing.
 
