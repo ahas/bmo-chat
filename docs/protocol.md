@@ -53,8 +53,10 @@ every failure in the error shape. Beside it:
   missing or wrong token is answered 401.
   A serving service may also admit the units that call under a key of their own, handing the router callers it
   has the account service answer for: the bearer is then a unit's key, and a key the callers do not admit, whether
-  the account service does not know it or does not hold the call for its unit, is answered 403 `forbidden`. The
-  callers are asked of the key and the call (its method, its path and the person its `Acting-Account` header
+  the account service does not know it or does not hold the call for its unit, is answered 403 `forbidden`, and a
+  key that could not be judged because the account service did not answer is answered 503 `not-ready`. Every
+  answer to a call let in under a key carries the header `Key-Taken`, so a 403 carrying it refuses what was asked
+  and not the key. The callers are asked of the key and the call (its method, its path and the person its `Acting-Account` header
   names) and never of the token; which relation on which object a call needs is the serving service's own.
 - **Refusals are errors.** A send the provider does not perform and a file it cannot fetch are answered with a
   non-2xx status in the error shape, like a request that could not be answered at all. A 2xx answer is

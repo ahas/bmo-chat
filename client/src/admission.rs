@@ -11,6 +11,9 @@ use headers::{Authorization, HeaderMapExt};
 /// The header a call names the person it acts for in.
 pub const ACTING_ACCOUNT: &str = "Acting-Account";
 
+/// The header `Key-Taken`, which every answer to a call let in under a unit's key carries.
+pub(crate) const KEY_TAKEN: &str = "key-taken";
+
 /// What a call asks, as the account service is asked about it.
 #[derive(Debug, Clone, Copy)]
 pub struct Call<'a> {
@@ -27,6 +30,21 @@ pub trait Callers: Send + Sync {
   /// Whether the key's unit may make the call. A key the account service does not know, or does not answer for, is
   /// not admitted.
   async fn admits(&self, key: &str, call: &Call<'_>) -> bool;
+
+  /// `admits` telling a key that is refused from one that could not be judged. The default reads every key not
+  /// admitted as refused.
+  async fn judged(&self, key: &str, call: &Call<'_>) -> Judgement {
+    if self.admits(key, call).await { Judgement::Admitted } else { Judgement::Refused }
+  }
+}
+
+/// What came of asking about a unit's key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Judgement {
+  Admitted,
+  Refused,
+  /// The account service did not answer, so nothing is known of the key.
+  Unanswered,
 }
 
 /// What a request must carry to be answered: the serving service's token, and the callers it also admits.
@@ -38,9 +56,13 @@ pub struct Admission {
 
 /// How a request stands against the admission.
 pub(crate) enum Standing {
+  /// Let in under the token.
   Admitted,
+  /// Let in under a unit's key.
+  Keyed,
   Missing,
   Refused,
+  Unanswered,
 }
 
 impl Admission {
@@ -75,10 +97,10 @@ impl Admission {
       path,
       acting,
     };
-    if callers.admits(bearer.token(), &call).await {
-      Standing::Admitted
-    } else {
-      Standing::Refused
+    match callers.judged(bearer.token(), &call).await {
+      Judgement::Admitted => Standing::Keyed,
+      Judgement::Refused => Standing::Refused,
+      Judgement::Unanswered => Standing::Unanswered,
     }
   }
 }

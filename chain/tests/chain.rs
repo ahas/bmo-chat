@@ -10,8 +10,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::{get, put};
 use bmo_chain::{
-  Chain, Refused, Resolution, Subject, Verdict, flag, identity_key, opens_to_anyone, path_of,
-  read_designed, units_of,
+  Chain, OldTokenLines, Refused, Resolution, Subject, Unchecked, Verdict, call_shape, flag, identity_key,
+  opens_to_anyone, path_of, read_designed, refuses_key, units_of,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpSocket;
@@ -452,4 +452,79 @@ async fn a_caller_check_is_asked_again_without_the_key_only_where_the_key_is_ref
     .await;
 
   assert!(unreached.is_err());
+}
+
+// A stand-in answering the caller check with each status in turn, the last one for good, and counting the asks.
+async fn checking(statuses: &'static [u16]) -> (Chain, Arc<Mutex<usize>>) {
+  let asked: Arc<Mutex<usize>> = Arc::default();
+  let counted = asked.clone();
+  let app = axum::Router::new().route(
+    "/callers/check",
+    axum::routing::post(move || {
+      let counted = counted.clone();
+
+      async move {
+        let mut asks = counted.lock().unwrap();
+        let status = statuses[(*asks).min(statuses.len() - 1)];
+
+        *asks += 1;
+        (
+          StatusCode::from_u16(status).unwrap(),
+          Json(json!({ "caller": "agent-a", "holds": true })),
+        )
+      }
+    }),
+  );
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+  let address = format!("http://{}", listener.local_addr().unwrap());
+
+  tokio::spawn(async move { axum::serve(listener, app).await });
+
+  (Chain::new(&address, "token", "unit-a", Duration::from_secs(5)), asked)
+}
+
+#[tokio::test]
+async fn a_caller_check_is_asked_again_while_the_service_fails_and_at_no_other_answer() {
+  let quickly = |chain: Chain| chain.asking_again(Duration::from_millis(1), Duration::from_secs(5));
+  let (chain, asked) = checking(&[503, 503, 200]).await;
+  let verdict = quickly(chain).check_caller_when_answered("key", "viewer", "a/b:*", None).await.unwrap();
+
+  assert!(verdict.holds);
+  assert_eq!(*asked.lock().unwrap(), 3);
+
+  let (chain, asked) = checking(&[401, 200]).await;
+  let refused = quickly(chain).check_caller_when_answered("key", "viewer", "a/b:*", None).await;
+
+  assert!(matches!(refused, Err(Unchecked::Refused(_))), "{refused:?}");
+  assert_eq!(*asked.lock().unwrap(), 1);
+
+  let (chain, asked) = checking(&[503]).await;
+  let chain = chain.asking_again(Duration::from_millis(1), Duration::from_millis(100));
+  let failed = chain.check_caller_when_answered("key", "viewer", "a/b:*", None).await;
+
+  assert!(matches!(failed, Err(Unchecked::Unanswered(_))), "{failed:?}");
+  assert!(*asked.lock().unwrap() > 1);
+}
+
+#[test]
+fn a_call_made_again_is_named_once_by_its_shape_alone() {
+  assert!(refuses_key(401, true) && refuses_key(403, false));
+  assert!(!refuses_key(403, true) && !refuses_key(404, false));
+
+  let shape = call_shape("GET", "/rooms/-100/messages/21?token=secret");
+
+  assert_eq!(shape, "GET /rooms/*/messages/*");
+  assert_eq!(
+    call_shape("PUT", "/users/Tester/avatar-changes/abcdefghijklmnopqrstuvwxy"),
+    "PUT /users/*/avatar-changes/*"
+  );
+
+  let lines = OldTokenLines::new();
+
+  assert_eq!(
+    lines.line("http://peer", &shape, 403).as_deref(),
+    Some("http://peer refused the key with 403 for GET /rooms/*/messages/*, retried under the old token")
+  );
+  assert_eq!(lines.line("http://peer", &shape, 403), None);
+  assert!(lines.line("http://peer", "POST /rooms", 403).is_some());
 }

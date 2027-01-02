@@ -8,13 +8,13 @@ use axum::body::Bytes;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::header::CONTENT_TYPE;
-use axum::http::{StatusCode, Uri};
+use axum::http::{HeaderValue, StatusCode, Uri};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
 use serde::de::DeserializeOwned;
 
-use crate::admission::{Admission, Standing};
+use crate::admission::{Admission, KEY_TAKEN, Standing};
 use crate::avatar::{AvatarsQuery, ChatAvatar, ChatAvatarKind, ChatPicture};
 use crate::bodies::{
   AccountRoomsQuery, ChatHealth, DialectCheck, DialectChecked, DialectRead, DialectReading, Page,
@@ -86,6 +86,16 @@ type Answered<T> = Result<Json<T>, WireError>;
 async fn authorized(State(served): State<Served>, request: Request, next: Next) -> Response {
   match served.admission.stand(request.headers(), request.method(), request.uri().path()).await {
     Standing::Admitted => next.run(request).await,
+    Standing::Keyed => {
+      let mut answer = next.run(request).await;
+
+      answer.headers_mut().insert(KEY_TAKEN, HeaderValue::from_static("1"));
+      answer
+    }
+    Standing::Unanswered => {
+      WireError::new(ErrorCode::NotReady, "The account service did not answer, so the key was not judged.")
+        .into_response()
+    }
     Standing::Missing => {
       WireError::new(ErrorCode::Unauthorized, "The bearer token is missing or wrong.").into_response()
     }

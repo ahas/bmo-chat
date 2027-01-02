@@ -9,6 +9,7 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
+use axum::http::header::AUTHORIZATION;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_chat::{
@@ -17,7 +18,7 @@ use bmo_chat::{
   ChatMembersResult, ChatMessengerAccount, ChatModeStanding, ChatNumberRanges, ChatNumberSpace,
   ChatNumbering, ChatPicture, ChatProvider, ChatReach, ChatReadMode, ChatReceiver, ChatRefusal, ChatSend,
   ChatSendRequest, ChatSendResult, ChatSent, ChatStart, ChatStartRequest, ChatStartResult, ChatVoice,
-  MessageFile, ProviderRoom, RETRY_AFTER_SECONDS, provider_router,
+  Judgement, MessageFile, ProviderRoom, RETRY_AFTER_SECONDS, provider_router,
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -519,6 +520,46 @@ async fn a_unit_calling_under_a_key_is_answered_where_its_callers_admit_it_and_r
     ["sk-bmo-admitted GET /health None", "sk-bmo-refused POST /sends None"],
     "the callers are asked of the keys alone, never of the token or of no bearer"
   );
+}
+
+/// Callers that could not ask about any key.
+struct Silent;
+
+#[async_trait]
+impl Callers for Silent {
+  async fn admits(&self, _key: &str, _call: &Call<'_>) -> bool {
+    false
+  }
+
+  async fn judged(&self, _key: &str, _call: &Call<'_>) -> Judgement {
+    Judgement::Unanswered
+  }
+}
+
+#[tokio::test]
+async fn an_answer_to_a_key_let_in_says_the_key_was_taken_and_a_key_not_judged_is_answered_503() {
+  let desk = Desk::new(&[ChatCapability::Text]);
+  let taken = |router: Router, bearer: String, path: &'static str| async move {
+    let request = Request::get(path).header(AUTHORIZATION, bearer).body(Body::empty()).unwrap();
+    let answer = router.oneshot(request).await.unwrap();
+
+    (answer.status().as_u16(), answer.headers().contains_key("Key-Taken"))
+  };
+  let keys = Arc::new(Keys {
+    admitted: "sk-bmo-admitted",
+    asked: Mutex::new(Vec::new()),
+  });
+  let router = provider_router(desk.clone(), Admission::token(TOKEN).with_callers(keys));
+  let key = "Bearer sk-bmo-admitted".to_owned();
+
+  assert_eq!(taken(router.clone(), key.clone(), "/health").await, (200, true));
+  assert_eq!(taken(router.clone(), key, "/nowhere").await, (404, true), "a refusal after the key too");
+  assert_eq!(taken(router.clone(), "Bearer sk-bmo-refused".to_owned(), "/health").await, (403, false));
+  assert_eq!(taken(router, format!("Bearer {TOKEN}"), "/health").await, (200, false));
+
+  let unjudged = provider_router(desk, Admission::token(TOKEN).with_callers(Arc::new(Silent)));
+
+  assert_eq!(taken(unjudged, "Bearer sk-bmo-admitted".to_owned(), "/health").await, (503, false));
 }
 
 #[tokio::test]
